@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261215d";
+import { initAccessibilite } from "./accessibilite.js?v=20261215e";
 
-const VERSION_APP = "20261215d";
+const VERSION_APP = "20261215e";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -202,32 +202,32 @@ function radarSvg(titre, lst, valeurs) {
   const resume = lst.map((it, i) => `${it.item} : ${valeurs[i] === "" || valeurs[i] == null ? "non renseigné" : valeurs[i]}`).join(" ; ");
   return `<svg viewBox="0 0 ${W} ${H}" class="radar" role="img" aria-label="${esc(titre)} – ${esc(resume)}">${anneaux}${axes}${forme}${points}${etiquettes}</svg>`;
 }
-function champEval(it, valeur, c) {
+function champEval(it, valeur, c, lectureSeule) {
   const id = `ev-${it.id}`;
   const lib = `${esc(it.item)}`;
-  if (!saisie) return valeur === "" || valeur == null ? '<span class="vide">—</span>' : `<span class="fr-badge fr-badge--sm fr-badge--no-icon fr-badge--blue-ecume">${esc(valeur)}</span>`;
+  if (!saisie || lectureSeule) return valeur === "" || valeur == null ? '<span class="vide">—</span>' : `<span class="fr-badge fr-badge--sm fr-badge--no-icon fr-badge--blue-ecume">${esc(valeur)}</span>`;
   const o = optionsEchelle(it.echelle);
   if (o) return `<select class="fr-select fr-select--sm" id="${id}" data-eval-item="${it.id}" aria-label="${lib}"><option value="">—</option>${o.map((x) => `<option${String(valeur) === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   const b = bornes(it.echelle) || [0, 10];
   return `<input class="fr-input" type="number" id="${id}" data-eval-item="${it.id}" aria-label="${lib}" min="${b[0]}" max="${b[1]}" value="${valeur == null ? "" : esc(valeur)}">`;
 }
+const AVIS_VERS_ACCORD = { "Favorable": "F", "Réservé": "R", "Défavorable": "D" };
+const estIen = (it) => it.bloc === "Accords" && String(it.item).trim().toUpperCase() === "IEN";
 function vueEvaluation(c, d) {
   const classe = d.eleve_classe;
   const pertinents = items.filter((it) => !it.classes.length || it.classes.includes(classe));
   const blocs = new Map();
   pertinents.forEach((it) => { if (!blocs.has(it.bloc)) blocs.set(it.bloc, []); blocs.get(it.bloc).push(it); });
   const cartes = [...blocs.entries()].map(([nom, lst]) => {
-    const valeurs = lst.map((it) => (evaluations.get(`${c.id}-${it.id}`) || {}).valeur);
+    const deIen = (it) => estIen(it) && AVIS_VERS_ACCORD[d.avis_ien];   // avis saisi dans l'interface IEN : pas de double saisie
+    const valeurs = lst.map((it) => (deIen(it) ? AVIS_VERS_ACCORD[d.avis_ien] : (evaluations.get(`${c.id}-${it.id}`) || {}).valeur));
     const radar = lst[0].affichage === "radar" && lst.length >= 3;
-    const liste = `<dl class="evals">${lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${champEval(it, valeurs[i], c)}</dd></div>`).join("")}</dl>`;
-    return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${liste}</div>`;
+    const liste = `<dl class="evals">${lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie && !deIen(it) ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${deIen(it) ? `${champEval(it, valeurs[i], c, true)} <span class="fr-text--xs fr-hint-text">avis de l'IEN</span>` : champEval(it, valeurs[i], c)}</dd></div>`).join("")}</dl>`;
+    const detailIen = lst.some(deIen) && d.avis_ien_detail ? `<p class="fr-text--sm fr-mt-1w"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
+    return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${liste}${detailIen}</div>`;
   });
-  const avis = d.avis_ien
-    ? `<div class="carte"><h3>Avis de l'IEN</h3><p><span class="fr-badge fr-badge--no-icon fr-badge--${d.avis_ien === "Favorable" ? "success" : d.avis_ien === "Défavorable" ? "error" : "warning"}">${esc(d.avis_ien)}</span></p>${d.avis_ien_detail ? `<p class="fr-text--sm">${esc(d.avis_ien_detail)}</p>` : ""}</div>`
-    : (d.eleve_etablissement_Type_etablissement || "").toLowerCase().startsWith("ecole") || (d.eleve_etablissement_Type_etablissement || "").toLowerCase().startsWith("école")
-      ? `<div class="carte"><h3>Avis de l'IEN</h3><p class="vide">Avis non rendu.</p></div>` : "";
   if (!items.length) return `<p class="vide">Le référentiel Items_eval est vide.</p>`;
-  return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}${avis}</div>`;
+  return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}</div>`;
 }
 /* Écriture d'une valeur : on ne supprime jamais une ligne (historique pour les recours), on la vide */
 let fileEcriture = Promise.resolve();
