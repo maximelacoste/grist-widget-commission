@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261215b";
+import { initAccessibilite } from "./accessibilite.js?v=20261215c";
 
-const VERSION_APP = "20261215b";
+const VERSION_APP = "20261215c";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -25,6 +25,7 @@ let seances = [];              // [{ id, date, secteur, salle }]
 let seanceId = null;
 let commId = null;             // ligne Commissions affichée
 let section = 0;
+let recap = true;              // page récapitulative affichée avant le premier dossier
 let saisie = false;
 let alerteTimer = null;
 
@@ -115,7 +116,7 @@ function vueSituation(c, d) {
     </div>
     <div class="grille">
       <div class="carte"><h3>École d'origine</h3><p>${esc(nomEcole(d)) || '<span class="vide">—</span>'}</p>
-        <p class="fr-text--sm">Circonscription : ${esc(d.eleve_etablissement_nom_circonscription2 || "—")}</p></div>
+        <p class="fr-text--sm">${esc(d.eleve_etablissement_nom_circonscription2 || "—")}</p></div>
       <div class="carte"><h3>Vœux</h3>${v.length ? "<ol>" + v.map((x) => `<li>${esc(x)}</li>`).join("") + "</ol>" : '<p class="vide">Aucun vœu.</p>'}</div>
     </div>
     <div class="carte fr-mt-2w"><h3>Notes projetables</h3>${notes}</div>`;
@@ -131,9 +132,34 @@ function vueDecision(c) {
   return `<div class="fr-select-group"><label class="fr-label" for="f-decision">Décision de la commission</label>
       <select class="fr-select" id="f-decision"><option value="">—</option>${DECISIONS.map((x) => `<option${c.decision === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
     <div class="fr-input-group fr-mt-2w"><label class="fr-label" for="f-motivation">Motivation</label>
-      <textarea class="fr-input" id="f-motivation" rows="6">${esc(c.motivation)}</textarea></div>
-    <div class="fr-mt-2w"><button class="fr-btn fr-btn--secondary fr-btn--sm" id="avant">Passer avant</button>
-      <button class="fr-btn fr-btn--secondary fr-btn--sm" id="apres">Passer après</button></div>`;
+      <textarea class="fr-input" id="f-motivation" rows="6">${esc(c.motivation)}</textarea></div>`;
+}
+
+const BADGE_DECISION = { "Favorable": "success", "Défavorable": "error", "Report en commission plénière": "warning" };
+function vueRecap(liste) {
+  const s = seances.find((x) => x.id === seanceId);
+  const lignesHtml = liste.map((c, i) => {
+    const d = dossiers.get(c.dossier);
+    const nom = `${d.eleve_nom} ${d.eleve_prenom}`;
+    const badge = c.decision ? `<span class="fr-badge fr-badge--sm fr-badge--${BADGE_DECISION[c.decision] || "info"} fr-badge--no-icon">${esc(c.decision)}</span>` : '<span class="vide">—</span>';
+    const actions = saisie
+      ? `<td class="recap-actions"><button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-arrow-up-line" data-monter="${c.id}" title="Monter ${esc(nom)}"${i === 0 ? " disabled" : ""}>Monter ${esc(nom)}</button>
+          <button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-arrow-down-line" data-descendre="${c.id}" title="Descendre ${esc(nom)}"${i === liste.length - 1 ? " disabled" : ""}>Descendre ${esc(nom)}</button></td>`
+      : "";
+    return `<tr data-c="${c.id}"${saisie ? ' draggable="true" class="recap-ligne recap-ligne--glisser"' : ' class="recap-ligne"'}>
+      <td>${i + 1}</td>
+      <td><button type="button" class="fr-link fr-link--sm recap-lien" data-ouvrir="${c.id}">${esc(d.eleve_nom)} ${esc(d.eleve_prenom)}</button></td>
+      <td>${esc(d.eleve_classe || "—")}</td>
+      <td>${esc(nomEcole(d)) || "—"}</td>
+      <td>${badge}</td>${actions}</tr>`;
+  }).join("");
+  return `<section class="section"><h2 class="fr-h5">Récapitulatif de la séance</h2>
+    <p>${s ? `${fmtDate(s.date)} – secteur ${esc(s.secteur)}${s.salle ? " – " + esc(s.salle) : ""} · ` : ""}${liste.length} dossier${liste.length > 1 ? "s" : ""}</p>
+    ${saisie ? '<p class="fr-text--sm fr-hint-text">Ordre de passage : glissez une ligne ou utilisez les boutons Monter et Descendre.</p>' : ""}
+    <div class="fr-table fr-table--no-caption"><table><caption>Dossiers de la séance dans l'ordre de passage</caption>
+      <thead><tr><th scope="col">N°</th><th scope="col">Élève</th><th scope="col">Classe</th><th scope="col">École</th><th scope="col">Décision</th>${saisie ? '<th scope="col">Ordre</th>' : ""}</tr></thead>
+      <tbody>${lignesHtml}</tbody></table></div></section>
+    <p class="aide">→ ouvrir le premier dossier · cliquer sur un nom pour ouvrir son dossier</p>`;
 }
 function rendre() {
   rendreSelecteur();
@@ -148,6 +174,12 @@ function rendre() {
     return;
   }
   if (!liste.some((c) => c.id === commId)) commId = liste[0].id;
+  if (recap) {
+    $("position").textContent = "Récapitulatif";
+    $("points").innerHTML = "";
+    $("contenu").innerHTML = vueRecap(liste);
+    return;
+  }
   const idx = liste.findIndex((c) => c.id === commId);
   const c = liste[idx];
   const d = dossiers.get(c.dossier);
@@ -162,7 +194,9 @@ function rendre() {
 function allerDossier(delta) {
   const liste = dossiersDeLaSeance();
   if (!liste.length) return;
+  if (recap) { if (delta > 0) { recap = false; commId = liste[0].id; section = 0; rendre(); } return; }
   const idx = liste.findIndex((c) => c.id === commId);
+  if (idx === 0 && delta < 0) { recap = true; rendre(); return; }
   const n = Math.min(liste.length - 1, Math.max(0, idx + delta));
   if (liste[n].id === commId) return;
   commId = liste[n].id; section = 0; rendre();
@@ -177,13 +211,13 @@ document.addEventListener("keydown", (ev) => {
   const k = ev.key;
   if (k === "ArrowRight") { allerDossier(1); ev.preventDefault(); }
   else if (k === "ArrowLeft") { allerDossier(-1); ev.preventDefault(); }
-  else if (k === "ArrowDown") { allerSection(1); ev.preventDefault(); }
-  else if (k === "ArrowUp") { allerSection(-1); ev.preventDefault(); }
+  else if (k === "ArrowDown" && !recap) { allerSection(1); ev.preventDefault(); }
+  else if (k === "ArrowUp" && !recap) { allerSection(-1); ev.preventDefault(); }
 });
 $("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
-$("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; rendre(); });
+$("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
 $("mode-saisie").addEventListener("change", (ev) => { saisie = ev.target.checked; rendre(); });
 
 /* ---------- Écriture ---------- */
@@ -203,20 +237,54 @@ document.addEventListener("focusout", (ev) => {
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "f-decision") enregistrer({ decision: ev.target.value });
 });
-async function echanger(delta) {
+/* Déplace un dossier dans l'ordre de passage de la séance : toute la séance est renumérotée 1..n */
+async function deplacer(id, nouvelIdx) {
   const liste = dossiersDeLaSeance();
-  const i = liste.findIndex((c) => c.id === commId);
-  const j = i + delta;
-  if (i < 0 || j < 0 || j >= liste.length) return;
-  const a = liste[i], b = liste[j];
-  const oa = a.ordre_de_passage || a.id, ob = b.ordre_de_passage || b.id;
+  const i = liste.findIndex((c) => c.id === id);
+  if (i < 0 || nouvelIdx < 0 || nouvelIdx >= liste.length || nouvelIdx === i) return;
+  const arr = liste.slice();
+  arr.splice(nouvelIdx, 0, arr.splice(i, 1)[0]);
+  const maj = arr.map((c, k) => [c, k + 1]).filter(([c, n]) => c.ordre_de_passage !== n);
+  maj.forEach(([c, n]) => { c.ordre_de_passage = n; }); // affichage immédiat, avant le retour de Grist
+  rendre();
+  document.querySelector(`[data-monter="${id}"]:not([disabled]), [data-descendre="${id}"]:not([disabled])`)?.focus();
   try {
-    await grist.docApi.applyUserActions([["BulkUpdateRecord", "Commissions", [a.id, b.id], { ordre_de_passage: [ob, oa] }]]);
-  } catch (e) { alerte("error", "Changement d'ordre impossible : " + (e && e.message ? e.message : e)); }
+    await grist.docApi.applyUserActions([["BulkUpdateRecord", "Commissions", maj.map(([c]) => c.id), { ordre_de_passage: maj.map(([, n]) => n) }]]);
+  } catch (e) { alerte("error", "Changement d'ordre impossible : " + (e && e.message ? e.message : e)); recharger(); }
 }
+let glisse = null;
 document.addEventListener("click", (ev) => {
-  if (ev.target.id === "avant") echanger(-1);
-  if (ev.target.id === "apres") echanger(1);
+  const m = ev.target.closest("[data-monter]"), d = ev.target.closest("[data-descendre]"), o = ev.target.closest("[data-ouvrir]");
+  if (m) { const id = Number(m.dataset.monter); deplacer(id, dossiersDeLaSeance().findIndex((c) => c.id === id) - 1); }
+  else if (d) { const id = Number(d.dataset.descendre); deplacer(id, dossiersDeLaSeance().findIndex((c) => c.id === id) + 1); }
+  else if (o) { recap = false; commId = Number(o.dataset.ouvrir); section = 0; rendre(); try { grist.setCursorPos({ rowId: commId }); } catch (e) {} }
+});
+document.addEventListener("dragstart", (ev) => {
+  const tr = ev.target.closest && ev.target.closest("tr[data-c]");
+  if (!tr || !saisie) return;
+  glisse = Number(tr.dataset.c);
+  ev.dataTransfer.effectAllowed = "move";
+  ev.dataTransfer.setData("text/plain", String(glisse));
+  tr.classList.add("recap-ligne--en-cours");
+});
+document.addEventListener("dragover", (ev) => {
+  const tr = ev.target.closest && ev.target.closest("tr[data-c]");
+  if (glisse == null || !tr) return;
+  ev.preventDefault();
+  document.querySelectorAll(".recap-ligne--cible").forEach((x) => x.classList.remove("recap-ligne--cible"));
+  tr.classList.add("recap-ligne--cible");
+});
+document.addEventListener("drop", (ev) => {
+  const tr = ev.target.closest && ev.target.closest("tr[data-c]");
+  if (glisse == null || !tr) return;
+  ev.preventDefault();
+  const cible = dossiersDeLaSeance().findIndex((c) => c.id === Number(tr.dataset.c));
+  const id = glisse; glisse = null;
+  deplacer(id, cible);
+});
+document.addEventListener("dragend", () => {
+  glisse = null;
+  document.querySelectorAll(".recap-ligne--cible, .recap-ligne--en-cours").forEach((x) => x.classList.remove("recap-ligne--cible", "recap-ligne--en-cours"));
 });
 
 /* ---------- Démarrage ---------- */

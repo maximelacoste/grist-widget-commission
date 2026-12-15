@@ -48,3 +48,10 @@ body.a11y-interligne { line-height: 1.9; }
 body.a11y-interligne p, body.a11y-interligne li, body.a11y-interligne td, body.a11y-interligne label { line-height: 1.9 !important; }
 body.a11y-liens a, body.a11y-liens .fr-link, body.a11y-liens .lien-etab { text-decoration: underline !important; }
 body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+/* Page récapitulative : ordre de passage */
+.recap-ligne--glisser { cursor: grab; }
+.recap-ligne--en-cours { opacity: .5; }
+.recap-ligne--cible { outline: 2px solid var(--background-action-high-blue-france); outline-offset: -2px; }
+.recap-lien { text-align: left; }
+.recap-actions { white-space: nowrap; }
