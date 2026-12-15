@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261215a";
+import { initAccessibilite } from "./accessibilite.js?v=20261215b";
 
-const VERSION_APP = "20261215a";
+const VERSION_APP = "20261215b";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -222,15 +222,22 @@ document.addEventListener("click", (ev) => {
 /* ---------- Démarrage ---------- */
 grist.ready({ requiredAccess: "full" });
 let pret = false;
-grist.onRecords(async (recs) => {
-  commissions = recs;
+/* onRecords ne sert que de déclencheur : il renvoie le texte affiché des références, pas leur numéro de ligne.
+   Les valeurs brutes viennent de docApi.fetchTable. */
+let enChargement = false, rechargerEncore = false;
+async function recharger() {
+  if (enChargement) { rechargerEncore = true; return; }
+  enChargement = true;
   try {
     if (!pret) { await chargerReferences(); pret = true; }
-  } catch (e) { alerte("error", "Lecture des tables impossible : " + (e && e.message ? e.message : e)); return; }
+    commissions = lignes(await grist.docApi.fetchTable("Commissions"));
+  } catch (e) { alerte("error", "Lecture des tables impossible : " + (e && e.message ? e.message : e)); enChargement = false; return; }
+  enChargement = false;
   if (seanceId == null || !seancesAvecDossiers().some((s) => s.id === seanceId)) seanceId = choisirSeanceParDefaut();
-  if (document.activeElement && /^(TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.id !== "seance") return;
-  rendre();
-}, { keepEncoded: true }); // valeurs brutes : les références arrivent sous forme de numéros de ligne
+  if (!(document.activeElement && /^(TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.id !== "seance")) rendre();
+  if (rechargerEncore) { rechargerEncore = false; recharger(); }
+}
+grist.onRecords(() => { recharger(); });
 
 /* Accessibilité (taille, densité, thème, retour en haut) et pied de page */
 initAccessibilite();
