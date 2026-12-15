@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261215c";
+import { initAccessibilite } from "./accessibilite.js?v=20261215d";
 
-const VERSION_APP = "20261215c";
+const VERSION_APP = "20261215d";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -21,6 +21,8 @@ let commissions = [];          // lignes de Commissions
 let dossiers = new Map();      // id -> fiche dossier
 let ecoles = new Map();        // id -> { commune }
 let voeux = new Map();         // id -> libellé
+let items = [];                // référentiel Items_eval
+let evaluations = new Map();   // "commission-item" -> { id, valeur }
 let seances = [];              // [{ id, date, secteur, salle }]
 let seanceId = null;
 let commId = null;             // ligne Commissions affichée
@@ -55,12 +57,14 @@ function libelleLigne(r, candidats) {
 
 /* ---------- Chargement des tables liées ---------- */
 async function chargerReferences() {
-  const [d, e, v, c] = await Promise.all([
+  const [d, e, v, c, it] = await Promise.all([
     grist.docApi.fetchTable(T_DOSSIERS),
     grist.docApi.fetchTable(T_ECOLES).catch(() => null),
     grist.docApi.fetchTable(T_VOEUX).catch(() => null),
     grist.docApi.fetchTable(T_CAL),
+    grist.docApi.fetchTable("Items_eval"),
   ]);
+  items = lignes(it).map((r) => ({ ...r, classes: (Array.isArray(r.classes) ? r.classes.filter((x) => x !== "L") : []) })).sort((a, b) => a.ordre - b.ordre || a.id - b.id);
   dossiers = new Map(lignes(d).map((r) => [r.id, r]));
   ecoles = new Map(e ? lignes(e).map((r) => [r.id, r]) : []);
   voeux = new Map(v ? lignes(v).map((r) => [r.id, libelleLigne(r, ["Nom_etablissement", "Nom", "nom", "Etablissement", "libelle"])]) : []);
@@ -161,6 +165,93 @@ function vueRecap(liste) {
       <tbody>${lignesHtml}</tbody></table></div></section>
     <p class="aide">→ ouvrir le premier dossier · cliquer sur un nom pour ouvrir son dossier</p>`;
 }
+
+/* ---------- Évaluation : grille en blocs, radar ou pastilles ---------- */
+const LIBELLE_NS = "NS";
+function optionsEchelle(e) { return /\|/.test(e || "") ? e.split("|").map((x) => x.trim()) : null; }
+function bornes(e) { const m = /(\d+)-(\d+)/.exec(e || ""); return m ? [Number(m[1]), Number(m[2])] : null; }
+/* Valeur -> nombre pour le radar ; null = non évalué (NS ou vide) */
+function niveau(it, valeur) {
+  if (valeur === "" || valeur == null) return null;
+  const o = optionsEchelle(it.echelle);
+  if (o) { const i = o.indexOf(String(valeur)); return i <= 0 ? null : i; }
+  const n = Number(valeur); return Number.isFinite(n) ? n : null;
+}
+function maxEchelle(it) {
+  const o = optionsEchelle(it.echelle); if (o) return o.length - 1;
+  const b = bornes(it.echelle); return b ? b[1] : 10;
+}
+function radarSvg(titre, lst, valeurs) {
+  const n = lst.length, W = 440, H = 340, cx = W / 2, cy = H / 2 + 6, R = 100, max = maxEchelle(lst[0]);
+  const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const pt = (i, v) => [cx + R * (v / max) * Math.cos(ang(i)), cy + R * (v / max) * Math.sin(ang(i))];
+  const anneaux = Array.from({ length: Math.min(max, 5) }, (_, k) => {
+    const v = ((k + 1) / Math.min(max, 5)) * max;
+    return `<polygon points="${lst.map((_, i) => pt(i, v).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--border-default-grey)" stroke-width="1"/>`;
+  }).join("");
+  const axes = lst.map((_, i) => { const [x, y] = pt(i, max); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--border-default-grey)"/>`; }).join("");
+  const pts = lst.map((it, i) => ({ i, v: niveau(it, valeurs[i]) })).filter((p) => p.v != null);
+  const forme = pts.length >= 3 ? `<polygon points="${pts.map((p) => pt(p.i, p.v).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="var(--background-action-high-blue-france)" fill-opacity=".25" stroke="var(--background-action-high-blue-france)" stroke-width="2"/>` : "";
+  const points = pts.map((p) => { const [x, y] = pt(p.i, p.v); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--background-action-high-blue-france)"/>`; }).join("");
+  const etiquettes = lst.map((it, i) => {
+    const [x, y] = pt(i, max * 1.14), c = Math.cos(ang(i));
+    const ancre = Math.abs(c) < 0.25 ? "middle" : c > 0 ? "start" : "end";
+    const t = it.item.length > 26 ? it.item.slice(0, 25) + "…" : it.item;
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${ancre}" dominant-baseline="middle" font-size="12" fill="var(--text-default-grey)">${esc(t)}</text>`;
+  }).join("");
+  const resume = lst.map((it, i) => `${it.item} : ${valeurs[i] === "" || valeurs[i] == null ? "non renseigné" : valeurs[i]}`).join(" ; ");
+  return `<svg viewBox="0 0 ${W} ${H}" class="radar" role="img" aria-label="${esc(titre)} – ${esc(resume)}">${anneaux}${axes}${forme}${points}${etiquettes}</svg>`;
+}
+function champEval(it, valeur, c) {
+  const id = `ev-${it.id}`;
+  const lib = `${esc(it.item)}`;
+  if (!saisie) return valeur === "" || valeur == null ? '<span class="vide">—</span>' : `<span class="fr-badge fr-badge--sm fr-badge--no-icon fr-badge--blue-ecume">${esc(valeur)}</span>`;
+  const o = optionsEchelle(it.echelle);
+  if (o) return `<select class="fr-select fr-select--sm" id="${id}" data-eval-item="${it.id}" aria-label="${lib}"><option value="">—</option>${o.map((x) => `<option${String(valeur) === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+  const b = bornes(it.echelle) || [0, 10];
+  return `<input class="fr-input" type="number" id="${id}" data-eval-item="${it.id}" aria-label="${lib}" min="${b[0]}" max="${b[1]}" value="${valeur == null ? "" : esc(valeur)}">`;
+}
+function vueEvaluation(c, d) {
+  const classe = d.eleve_classe;
+  const pertinents = items.filter((it) => !it.classes.length || it.classes.includes(classe));
+  const blocs = new Map();
+  pertinents.forEach((it) => { if (!blocs.has(it.bloc)) blocs.set(it.bloc, []); blocs.get(it.bloc).push(it); });
+  const cartes = [...blocs.entries()].map(([nom, lst]) => {
+    const valeurs = lst.map((it) => (evaluations.get(`${c.id}-${it.id}`) || {}).valeur);
+    const radar = lst[0].affichage === "radar" && lst.length >= 3;
+    const liste = `<dl class="evals">${lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${champEval(it, valeurs[i], c)}</dd></div>`).join("")}</dl>`;
+    return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${liste}</div>`;
+  });
+  const avis = d.avis_ien
+    ? `<div class="carte"><h3>Avis de l'IEN</h3><p><span class="fr-badge fr-badge--no-icon fr-badge--${d.avis_ien === "Favorable" ? "success" : d.avis_ien === "Défavorable" ? "error" : "warning"}">${esc(d.avis_ien)}</span></p>${d.avis_ien_detail ? `<p class="fr-text--sm">${esc(d.avis_ien_detail)}</p>` : ""}</div>`
+    : (d.eleve_etablissement_Type_etablissement || "").toLowerCase().startsWith("ecole") || (d.eleve_etablissement_Type_etablissement || "").toLowerCase().startsWith("école")
+      ? `<div class="carte"><h3>Avis de l'IEN</h3><p class="vide">Avis non rendu.</p></div>` : "";
+  if (!items.length) return `<p class="vide">Le référentiel Items_eval est vide.</p>`;
+  return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}${avis}</div>`;
+}
+/* Écriture d'une valeur : on ne supprime jamais une ligne (historique pour les recours), on la vide */
+let fileEcriture = Promise.resolve();
+function ecrireEval(itemId, brut) {
+  const it = items.find((x) => x.id === itemId); if (!it || commId == null) return;
+  const cle = `${commId}-${itemId}`, cid = commId;
+  let valeur = brut;
+  if (!optionsEchelle(it.echelle)) valeur = brut === "" ? "" : Number(brut);
+  const avant = evaluations.get(cle);
+  evaluations.set(cle, { id: avant ? avant.id : null, valeur });
+  fileEcriture = fileEcriture.then(async () => {
+    try {
+      const ex = evaluations.get(cle);
+      if (ex && ex.id) await grist.docApi.applyUserActions([["UpdateRecord", "Evaluations", ex.id, { valeur }]]);
+      else {
+        const r = await grist.docApi.applyUserActions([["AddRecord", "Evaluations", null, { commission: cid, item: itemId, valeur }]]);
+        evaluations.set(cle, { id: r && r.retValues ? r.retValues[0] : null, valeur });
+      }
+      alerte("success", "Enregistré.");
+    } catch (e) { alerte("error", "Enregistrement impossible : " + (e && e.message ? e.message : e)); }
+  });
+  rendre();
+  document.getElementById(`ev-${itemId}`)?.focus();
+}
 function rendre() {
   rendreSelecteur();
   const liste = dossiersDeLaSeance();
@@ -185,7 +276,7 @@ function rendre() {
   const d = dossiers.get(c.dossier);
   $("position").textContent = `${idx + 1} / ${liste.length}`;
   $("points").innerHTML = SECTIONS.map((s, i) => `<button title="${esc(s)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`).join("");
-  const corps = [() => vueSituation(c, d), () => vueBientot("Évaluation"), () => vueBientot("Pièces jointes"), () => vueDecision(c)][section]();
+  const corps = [() => vueSituation(c, d), () => vueEvaluation(c, d), () => vueBientot("Pièces jointes"), () => vueDecision(c)][section]();
   $("contenu").innerHTML = `<section class="section"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${corps}</section>
     <p class="aide">← → dossier · ↑ ↓ section${saisie ? "" : " · mode projection : les notes confidentielles ne sont jamais affichées"}</p>`;
 }
@@ -235,6 +326,7 @@ document.addEventListener("focusout", (ev) => {
   if (ev.target.id === "f-motivation" && ev.target.value !== (c.motivation || "")) enregistrer({ motivation: ev.target.value });
 });
 document.addEventListener("change", (ev) => {
+  if (ev.target.dataset && ev.target.dataset.evalItem) ecrireEval(Number(ev.target.dataset.evalItem), ev.target.value);
   if (ev.target.id === "f-decision") enregistrer({ decision: ev.target.value });
 });
 /* Déplace un dossier dans l'ordre de passage de la séance : toute la séance est renumérotée 1..n */
@@ -299,6 +391,7 @@ async function recharger() {
   try {
     if (!pret) { await chargerReferences(); pret = true; }
     commissions = lignes(await grist.docApi.fetchTable("Commissions"));
+    evaluations = new Map(lignes(await grist.docApi.fetchTable("Evaluations")).map((r) => [`${r.commission}-${r.item}`, { id: r.id, valeur: r.valeur }]));
   } catch (e) { alerte("error", "Lecture des tables impossible : " + (e && e.message ? e.message : e)); enChargement = false; return; }
   enChargement = false;
   if (seanceId == null || !seancesAvecDossiers().some((s) => s.id === seanceId)) seanceId = choisirSeanceParDefaut();

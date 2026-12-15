@@ -55,3 +55,13 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .recap-ligne--cible { outline: 2px solid var(--background-action-high-blue-france); outline-offset: -2px; }
 .recap-lien { text-align: left; }
 .recap-actions { white-space: nowrap; }
+
+/* Évaluation */
+.grille--eval { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); }
+.radar { width: 100%; max-width: 30rem; height: auto; display: block; margin: 0 auto .5rem; }
+.evals { margin: 0; }
+.evals__ligne { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .25rem 0; border-top: 1px solid var(--border-default-grey); }
+.evals__ligne dt { margin: 0; }
+.evals__ligne dd { margin: 0; min-width: 7rem; }
+.evals__ligne .fr-label { margin: 0; font-size: .875rem; }
+.evals__ligne .fr-input, .evals__ligne .fr-select { margin: 0; }
