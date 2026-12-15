@@ -227,4 +227,4 @@ grist.onRecords(async (recs) => {
   if (seanceId == null || !seancesAvecDossiers().some((s) => s.id === seanceId)) seanceId = choisirSeanceParDefaut();
   if (document.activeElement && /^(TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.id !== "seance") return;
   rendre();
-});
+}, { keepEncoded: true }); // valeurs brutes : les références arrivent sous forme de numéros de ligne
