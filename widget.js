@@ -137,7 +137,10 @@ function rendre() {
   const liste = dossiersDeLaSeance();
   if (!liste.length) {
     $("position").textContent = "—";
-    $("contenu").innerHTML = `<p class="vide">Aucun dossier dans cette séance.</p>`;
+    const sansSeance = commissions.filter((c) => !c.seance).length;
+    const sansDossier = commissions.filter((c) => !dossiers.has(c.dossier)).length;
+    $("contenu").innerHTML = `<p class="vide">Aucun dossier dans cette séance.</p>
+      <p class="fr-text--sm">Diagnostic : ${commissions.length} ligne(s) dans Commissions, dont ${sansSeance} sans séance et ${sansDossier} sans dossier lisible ; ${seances.length} séance(s) dans Calendrier ; ${dossiers.size} dossier(s) lus.${commissions[0] ? " Première ligne : séance = " + JSON.stringify(commissions[0].seance) + ", dossier = " + JSON.stringify(commissions[0].dossier) + "." : ""}</p>`;
     $("points").innerHTML = "";
     return;
   }
