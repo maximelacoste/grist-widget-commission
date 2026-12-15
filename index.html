@@ -3,35 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<!-- Politique de sécurité de contenu : seuls les fichiers de ce dépôt peuvent s'exécuter, aucun appel réseau.
+     Si le widget reste blanc après une modification, ouvrir la console et chercher « Refused to … ». -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Commission CDOEA</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.12.1/dist/dsfr.min.css">
-<link rel="stylesheet" href="style.css">
-<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<link rel="stylesheet" href="vendor/dsfr/dsfr.min.css">
+<link rel="stylesheet" href="vendor/dsfr/utility/icons/icons-arrows/icons-arrows.min.css">
+<link rel="stylesheet" href="vendor/dsfr/utility/icons/icons-system/icons-system.min.css">
+<link rel="stylesheet" href="src/style.css?v=20261215a">
+<script src="vendor/grist/grist-plugin-api.js"></script>
 </head>
 <body>
+<div class="fr-skiplinks"><nav class="fr-container" role="navigation" aria-label="Accès rapide"><ul class="fr-skiplinks__list"><li><a class="fr-link" href="#contenu">Aller au dossier</a></li></ul></nav></div>
 <header class="barre">
   <div class="barre__gauche">
     <label class="fr-label" for="seance">Séance</label>
     <select class="fr-select" id="seance"></select>
   </div>
   <div class="barre__centre">
-    <button class="fr-btn fr-btn--tertiary fr-btn--sm" id="prec" title="Dossier précédent (←)">←</button>
+    <button type="button" class="fr-btn fr-btn--tertiary fr-btn--sm" id="prec" title="Dossier précédent (flèche gauche)">Précédent</button>
     <span id="position" aria-live="polite">—</span>
-    <button class="fr-btn fr-btn--tertiary fr-btn--sm" id="suiv" title="Dossier suivant (→)">→</button>
+    <button type="button" class="fr-btn fr-btn--tertiary fr-btn--sm" id="suiv" title="Dossier suivant (flèche droite)">Suivant</button>
   </div>
   <div class="barre__droite">
     <div class="fr-toggle fr-toggle--label-left">
-      <input type="checkbox" class="fr-toggle__input" id="mode-saisie">
+      <input type="checkbox" class="fr-toggle__input" id="mode-saisie" aria-describedby="mode-saisie-aide">
       <label class="fr-toggle__label" for="mode-saisie">Mode saisie</label>
+      <p class="fr-hint-text" id="mode-saisie-aide">Désactivé : affichage pour la projection</p>
     </div>
   </div>
 </header>
 
-<main class="scene">
+<main class="scene" id="main">
   <nav class="points" id="points" aria-label="Sections du dossier"></nav>
-  <div id="contenu" class="contenu"></div>
+  <div id="contenu" class="contenu" tabindex="-1"></div>
 </main>
-<div id="alerte" class="alerte"></div>
-<script src="widget.js"></script>
+<div id="alerte" class="alerte" role="status" aria-live="polite"></div>
+<footer class="fr-container fr-pb-2w app-pied">
+  <p class="fr-text--xs fr-hint-text fr-mb-0">Licence ouverte 2.0 · CDOEA 31</p>
+</footer>
+
+<script type="module" src="vendor/dsfr/dsfr.module.min.js"></script>
+<script nomodule src="vendor/dsfr/dsfr.nomodule.min.js"></script>
+<script type="module" src="src/widget.js?v=20261215a"></script>
 </body>
 </html>

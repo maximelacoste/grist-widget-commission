@@ -1,0 +1,50 @@
+.barre { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 1rem; padding: .5rem 1rem; background: var(--background-default-grey); border-bottom: 1px solid var(--border-default-grey); }
+.barre__gauche { display: flex; flex-direction: column; min-width: 14rem; }
+.barre__gauche .fr-label { font-size: .75rem; }
+.barre__centre { display: flex; align-items: center; gap: .75rem; font-weight: 700; }
+.barre .fr-toggle { margin: 0; }
+.barre .fr-toggle .fr-hint-text { display: none; }
+.scene { position: relative; }
+.points { position: fixed; right: .75rem; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: .5rem; z-index: 2; }
+.points button { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px solid var(--background-action-high-blue-france); background: transparent; padding: 0; cursor: pointer; }
+.points button[aria-current="true"] { background: var(--background-action-high-blue-france); }
+.contenu { padding: 1.25rem 3rem 1rem 1.5rem; min-height: 60vh; }
+.contenu:focus { outline: none; }
+.section h2 { margin-top: 0; }
+.entete { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; margin-bottom: 1rem; }
+.entete h1 { margin: 0; }
+.grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.carte { border: 1px solid var(--border-default-grey); padding: 1rem; }
+.carte h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.notes-proj { white-space: pre-wrap; font-size: 1.5rem; line-height: 1.5; }
+.vide { color: var(--text-mention-grey); font-style: italic; }
+.alerte { position: fixed; left: 1rem; bottom: 4rem; z-index: 10; max-width: 30rem; }
+.aide { color: var(--text-mention-grey); font-size: .8rem; margin-top: 1.5rem; }
+.app-pied { margin-top: 3rem; text-align: left; } /* à gauche : les boutons flottants « Affichage » et « Retour en haut » occupent le coin droit */
+
+/* Mini menu flottant d'accessibilité (taille, densité, thème, retour en haut) */
+.a11y-menu { position: fixed; right: 1rem; bottom: 1rem; z-index: 900; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; }
+.a11y-barre { display: flex; gap: .5rem; align-items: center; }
+.a11y-menu .fr-btn { box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.a11y-menu .fr-btn--secondary, .a11y-menu .fr-btn--tertiary { background-color: var(--background-default-grey); }
+.a11y-panneau { background: var(--background-default-grey); color: var(--text-default-grey); border: 1px solid var(--border-default-grey); border-radius: .25rem; padding: 1rem; width: min(20rem, calc(100vw - 2rem)); box-shadow: 0 4px 12px rgba(0, 0, 0, .3); }
+.a11y-panneau[hidden] { display: none; }
+.a11y-titre { font-weight: 700; margin: 0 0 .5rem; }
+.a11y-etiq { margin: .75rem 0 .25rem; font-size: .875rem; }
+.a11y-choix { display: flex; gap: .25rem; flex-wrap: wrap; }
+.a11y-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+.a11y-panneau .fr-checkbox-group { margin-top: .5rem; }
+
+/* Densité */
+body.dens-compacte .fr-table td, body.dens-compacte .fr-table th { padding: .25rem .5rem !important; }
+body.dens-compacte .fr-input-group, body.dens-compacte .fr-select-group { margin-top: .5rem !important; }
+body.dens-compacte .fr-mt-2w, body.dens-compacte .fr-mt-3w, body.dens-compacte .fr-mt-4w { margin-top: .5rem !important; }
+body.dens-compacte .fr-alert { padding-block: .5rem !important; }
+body.dens-aeree .fr-table td, body.dens-aeree .fr-table th { padding: 1.25rem 1.25rem !important; }
+body.dens-aeree .fr-input-group, body.dens-aeree .fr-select-group { margin-top: 1.5rem !important; }
+
+/* Lisibilité */
+body.a11y-interligne { line-height: 1.9; }
+body.a11y-interligne p, body.a11y-interligne li, body.a11y-interligne td, body.a11y-interligne label { line-height: 1.9 !important; }
+body.a11y-liens a, body.a11y-liens .fr-link, body.a11y-liens .lien-etab { text-decoration: underline !important; }
+body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
