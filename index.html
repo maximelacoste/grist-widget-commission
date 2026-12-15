@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commission CDOEA</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.12.1/dist/dsfr.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+</head>
+<body>
+<header class="barre">
+  <div class="barre__gauche">
+    <label class="fr-label" for="seance">Séance</label>
+    <select class="fr-select" id="seance"></select>
+  </div>
+  <div class="barre__centre">
+    <button class="fr-btn fr-btn--tertiary fr-btn--sm" id="prec" title="Dossier précédent (←)">←</button>
+    <span id="position" aria-live="polite">—</span>
+    <button class="fr-btn fr-btn--tertiary fr-btn--sm" id="suiv" title="Dossier suivant (→)">→</button>
+  </div>
+  <div class="barre__droite">
+    <div class="fr-toggle fr-toggle--label-left">
+      <input type="checkbox" class="fr-toggle__input" id="mode-saisie">
+      <label class="fr-toggle__label" for="mode-saisie">Mode saisie</label>
+    </div>
+  </div>
+</header>
+
+<main class="scene">
+  <nav class="points" id="points" aria-label="Sections du dossier"></nav>
+  <div id="contenu" class="contenu"></div>
+</main>
+<div id="alerte" class="alerte"></div>
+<script src="widget.js"></script>
+</body>
+</html>
