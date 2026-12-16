@@ -4,14 +4,16 @@
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
 
-const VERSION_APP = "20261217g";
+const VERSION_APP = "20261217h";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
 const T_CAL = "Calendrier";
 const DECISIONS = ["Favorable", "Défavorable", "Report en commission plénière"];
 const SECTIONS = ["Situation", "Évaluation", "Pièces jointes", "Décision"];
-const TOUT = SECTIONS.length;   // 5e entrée du sélecteur latéral : les 4 pages l'une sous l'autre
+const sectionInitiale = () => (mode === "presentation" ? TOUT : 0);
+const TOUT = SECTIONS.length;
+const PAGES_PRES = [0, 1, 3, TOUT];   // en présentation : identité et notes, évaluation (radars), décision, tout sur une page   // 5e entrée du sélecteur latéral : les 4 pages l'une sous l'autre
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -141,6 +143,11 @@ function vueDecision(c) {
 }
 
 const BADGE_DECISION = { "Favorable": "success", "Défavorable": "error", "Report en commission plénière": "warning" };
+function cellulesBilan(c) {
+  const lst = items.filter((it) => it.bloc === "Évaluation CDOEA");
+  const valeurs = lst.map((it) => (evaluations.get(`${c.id}-${it.id}`) || {}).valeur);
+  return calcBilan(lst, valeurs).map((r) => `<td>${r.pct == null ? '<span class="vide">—</span>' : `<strong>${r.pct} %</strong>${r.saisis < r.tous ? ' <span class="fr-hint-text">(incomplet)</span>' : ""}`}</td>`).join("");
+}
 function vueRecap(liste) {
   const s = seances.find((x) => x.id === seanceId);
   const lignesHtml = liste.map((c, i) => {
@@ -156,13 +163,15 @@ function vueRecap(liste) {
       <td><button type="button" class="fr-link fr-link--sm recap-lien" data-ouvrir="${c.id}">${esc(d.eleve_nom)} ${esc(d.eleve_prenom)}</button></td>
       <td>${esc(d.eleve_classe || "—")}</td>
       <td>${esc(nomEcole(d)) || "—"}</td>
+      <td>${esc([d.voeu_1, d.voeu_2, d.voeu_3].map((id) => voeux.get(id) || "").filter(Boolean).join(" · ")) || "—"}</td>
+      ${cellulesBilan(c)}
       <td>${badge}</td>${actions}</tr>`;
   }).join("");
   return `<section class="section"><h2 class="fr-h5">Récapitulatif de la séance</h2>
     <p>${s ? `${fmtDate(s.date)} – secteur ${esc(s.secteur)}${s.salle ? " – " + esc(s.salle) : ""} · ` : ""}${liste.length} dossier${liste.length > 1 ? "s" : ""}</p>
     ${saisie ? '<p class="fr-text--sm fr-hint-text">Ordre de passage : glissez une ligne ou utilisez les boutons Monter et Descendre.</p>' : ""}
     <div class="fr-table fr-table--no-caption"><table><caption>Dossiers de la séance dans l'ordre de passage</caption>
-      <thead><tr><th scope="col">N°</th><th scope="col">Élève</th><th scope="col">Classe</th><th scope="col">École</th><th scope="col">Décision</th>${saisie ? '<th scope="col">Ordre</th>' : ""}</tr></thead>
+      <thead><tr><th scope="col">N°</th><th scope="col">Élève</th><th scope="col">Classe</th><th scope="col">École</th><th scope="col">Vœux</th><th scope="col">Français</th><th scope="col">Mathématiques</th><th scope="col">Décision</th>${saisie ? '<th scope="col">Ordre</th>' : ""}</tr></thead>
       <tbody>${lignesHtml}</tbody></table></div></section>
     <p class="aide">→ ouvrir le premier dossier · cliquer sur un nom pour ouvrir son dossier</p>`;
 }
@@ -185,16 +194,19 @@ function maxEchelle(it) {
 
 /* Bilan en % de l'évaluation CDOEA : français (3 premiers items) et maths (les autres), sur le maximum de chaque item */
 const ITEMS_FRANCAIS = ["Fluence", "Lecture – compréhension orale", "Production écrite"];
-function bilanCdoea(nom, lst, valeurs) {
-  if (nom !== "Évaluation CDOEA") return "";
+function calcBilan(lst, valeurs) {
   const grp = [["Français", (it) => ITEMS_FRANCAIS.includes(it.item)], ["Mathématiques", (it) => !ITEMS_FRANCAIS.includes(it.item)]];
-  const parts = grp.map(([lib, test]) => {
+  return grp.map(([lib, test]) => {
     let pts = 0, max = 0, saisis = 0, tous = 0;
     lst.forEach((it, i) => { if (!test(it)) return; const m = maxEchelle(it); max += m; tous++; const n = niveau(it, valeurs[i]); if (n != null) { pts += n; saisis++; } });
-    if (!saisis) return `<span class="bilan__ligne">${lib} : <span class="vide">—</span></span>`;
-    const pct = Math.round((100 * pts) / max);
-    return `<span class="bilan__ligne">${lib} : <strong>${pct} %</strong> <span class="fr-hint-text">(${pts}/${max}${saisis < tous ? ", incomplet" : ""})</span></span>`;
+    return { lib, pts, max, saisis, tous, pct: saisis ? Math.round((100 * pts) / max) : null };
   });
+}
+function bilanCdoea(nom, lst, valeurs) {
+  if (nom !== "Évaluation CDOEA") return "";
+  const parts = calcBilan(lst, valeurs).map((r) => r.pct == null
+    ? `<span class="bilan__ligne">${r.lib} : <span class="vide">—</span></span>`
+    : `<span class="bilan__ligne">${r.lib} : <strong>${r.pct} %</strong> <span class="fr-hint-text">(${r.pts}/${r.max}${r.saisis < r.tous ? ", incomplet" : ""})</span></span>`);
   return `<p class="bilan">${parts.join("")}</p>`;
 }
 
@@ -391,8 +403,11 @@ function rendre() {
   $("position").textContent = `${idx + 1} / ${liste.length}`;
   majBarre(d);
   if (mode === "presentation") {
-    $("points").innerHTML = "";
-    $("contenu").innerHTML = vuePresentation(c, d);
+    if (!PAGES_PRES.includes(section)) section = TOUT;
+    $("points").innerHTML = PAGES_PRES.map((i) => { const nom = i === TOUT ? "Tout sur une page" : SECTIONS[i]; return `<button type="button" title="${esc(nom)}" aria-label="${esc(nom)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`; }).join("");
+    const page = { 0: () => vueSituation(c, d), 1: () => vueEvaluationPres(c, d), 3: () => vueDecision(c) };
+    $("contenu").innerHTML = section === TOUT ? vuePresentation(c, d)
+      : `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${page[section]()}</div></div>`;
     ajusterPresentation();
     return;
   }
@@ -405,16 +420,18 @@ function rendre() {
 function allerDossier(delta) {
   const liste = dossiersDeLaSeance();
   if (!liste.length) return;
-  if (recap) { if (delta > 0) { recap = false; commId = liste[0].id; section = 0; rendre(); } return; }
+  if (recap) { if (delta > 0) { recap = false; commId = liste[0].id; section = sectionInitiale(); rendre(); } return; }
   const idx = liste.findIndex((c) => c.id === commId);
   if (idx === 0 && delta < 0) { recap = true; rendre(); return; }
   const n = Math.min(liste.length - 1, Math.max(0, idx + delta));
   if (liste[n].id === commId) return;
-  commId = liste[n].id; section = 0; rendre();
+  commId = liste[n].id; section = mode === "presentation" ? section : 0; rendre();
   try { grist.setCursorPos({ rowId: commId }); } catch (e) {}
 }
 function allerSection(delta) {
-  const n = Math.min(TOUT, Math.max(0, section + delta));
+  const ordre = mode === "presentation" ? PAGES_PRES : [0, 1, 2, 3, TOUT];
+  const i = ordre.indexOf(section);
+  const n = ordre[Math.min(ordre.length - 1, Math.max(0, (i < 0 ? 0 : i) + delta))];
   if (n !== section) { section = n; rendre(); }
 }
 document.addEventListener("keydown", (ev) => {
@@ -428,10 +445,11 @@ document.addEventListener("keydown", (ev) => {
 $("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
-$("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
+$("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = sectionInitiale(); recap = true; rendre(); });
 $("btn-pres").addEventListener("click", () => {
   mode = mode === "presentation" ? "saisie" : "presentation";
   saisie = mode === "saisie";
+  section = sectionInitiale();
   rendre();
 });
 
@@ -473,7 +491,7 @@ document.addEventListener("click", (ev) => {
   const m = ev.target.closest("[data-monter]"), d = ev.target.closest("[data-descendre]"), o = ev.target.closest("[data-ouvrir]");
   if (m) { const id = Number(m.dataset.monter); deplacer(id, dossiersDeLaSeance().findIndex((c) => c.id === id) - 1); }
   else if (d) { const id = Number(d.dataset.descendre); deplacer(id, dossiersDeLaSeance().findIndex((c) => c.id === id) + 1); }
-  else if (o) { recap = false; commId = Number(o.dataset.ouvrir); section = 0; rendre(); try { grist.setCursorPos({ rowId: commId }); } catch (e) {} }
+  else if (o) { recap = false; commId = Number(o.dataset.ouvrir); section = sectionInitiale(); rendre(); try { grist.setCursorPos({ rowId: commId }); } catch (e) {} }
 });
 document.addEventListener("dragstart", (ev) => {
   const tr = ev.target.closest && ev.target.closest("tr[data-c]");
