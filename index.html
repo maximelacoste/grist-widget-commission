@@ -11,15 +11,16 @@
 <link rel="stylesheet" href="vendor/dsfr/dsfr.min.css">
 <link rel="stylesheet" href="vendor/dsfr/utility/icons/icons-arrows/icons-arrows.min.css">
 <link rel="stylesheet" href="vendor/dsfr/utility/icons/icons-system/icons-system.min.css">
-<link rel="stylesheet" href="src/style.css?v=20261217d">
+<link rel="stylesheet" href="src/style.css?v=20261217f">
 <script src="vendor/grist/grist-plugin-api.js"></script>
 </head>
 <body>
 <div class="fr-skiplinks"><nav class="fr-container" role="navigation" aria-label="Accès rapide"><ul class="fr-skiplinks__list"><li><a class="fr-link" href="#contenu">Aller au dossier</a></li></ul></nav></div>
 <header class="barre">
   <div class="barre__gauche">
-    <label class="fr-label" for="seance">Séance</label>
-    <select class="fr-select" id="seance"></select>
+    <div id="groupe-seance"><label class="fr-label" for="seance">Séance</label>
+    <select class="fr-select" id="seance"></select></div>
+    <div id="nom-eleve" class="barre__nom" hidden></div>
   </div>
   <div class="barre__centre">
     <button type="button" class="fr-btn fr-btn--tertiary fr-btn--sm" id="prec" title="Dossier précédent (flèche gauche)">Précédent</button>
@@ -27,11 +28,7 @@
     <button type="button" class="fr-btn fr-btn--tertiary fr-btn--sm" id="suiv" title="Dossier suivant (flèche droite)">Suivant</button>
   </div>
   <div class="barre__droite">
-    <label class="fr-label" for="mode">Mode</label>
-    <select class="fr-select" id="mode">
-      <option value="presentation">Présentation</option>
-      <option value="saisie">Saisie (PC)</option>
-    </select>
+    <button type="button" class="fr-btn fr-btn--sm" id="btn-pres" hidden>Présentation</button>
   </div>
 </header>
 
@@ -46,6 +43,6 @@
 
 <script type="module" src="vendor/dsfr/dsfr.module.min.js"></script>
 <script nomodule src="vendor/dsfr/dsfr.nomodule.min.js"></script>
-<script type="module" src="src/widget.js?v=20261217d"></script>
+<script type="module" src="src/widget.js?v=20261217f"></script>
 </body>
 </html>

@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261217d";
+import { initAccessibilite } from "./accessibilite.js?v=20261217f";
 
-const VERSION_APP = "20261217d";
+const VERSION_APP = "20261217f";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -29,8 +29,8 @@ let seanceId = null;
 let commId = null;             // ligne Commissions affichée
 let section = 0;
 let recap = true;              // page récapitulative affichée avant le premier dossier
-let saisie = false;
-let mode = "presentation";           // lecture (4 sections) · saisie · presentation (une page, sans légendes)
+let saisie = true;
+let mode = "saisie";           // lecture (4 sections) · saisie · presentation (une page, sans légendes)
 let alerteTimer = null;
 
 /* ---------- Utilitaires ---------- */
@@ -304,6 +304,33 @@ function vueEvaluationPres(c, d) {
       ${extras.map((b) => `<div class="pres__synthese">${blocPres(b)}</div>`).join("")}
     </div>`;
 }
+/* Mode présentation : tout le dossier sur une seule page, sans légendes sous les radars */
+function vuePresentation(c, d) {
+  const v = [d.voeu_1, d.voeu_2, d.voeu_3].map((id) => voeux.get(id) || "").filter(Boolean);
+  return `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit">
+    <header class="pres__tete">
+      <span>Né(e) le ${fmtDate(d.eleve_ddn)}</span>
+      <span>${esc(nomEcole(d)) || "—"}</span>
+      <span>${v.length ? "Vœux : " + v.map((x, i) => `${i + 1}. ${esc(x)}`).join(" · ") : ""}</span>
+      <span class="fr-badge fr-badge--grey fr-badge--no-icon">Dossier n° ${d.id}</span>
+    </header>
+    ${vueEvaluationPres(c, d)}
+    <footer class="pres__bas">
+      <div class="pres__notes">${c.notes_projetables ? esc(c.notes_projetables) : '<span class="vide">Aucune note.</span>'}</div>
+      <div class="pres__decision"><strong>Décision :</strong> ${c.decision ? `<span class="fr-badge fr-badge--no-icon fr-badge--${c.decision === "Favorable" ? "success" : c.decision === "Défavorable" ? "error" : "warning"}">${esc(c.decision)}</span>` : '<span class="vide">non saisie</span>'}${c.motivation ? `<p>${esc(c.motivation)}</p>` : ""}</div>
+    </footer></div></div>`;
+}
+/* Réduit la page présentation pour qu'elle tienne dans la fenêtre, sans défilement */
+function ajusterPresentation() {
+  const fit = document.getElementById("pres-fit"), zone = $("contenu");
+  if (!fit) return;
+  fit.style.transform = ""; fit.style.width = ""; zone.style.height = "";
+  const haut = zone.getBoundingClientRect().top + window.scrollY;
+  const dispo = window.innerHeight - haut - 24;
+  const k = Math.min(1, dispo / fit.scrollHeight);
+  if (k < 1) { fit.style.transformOrigin = "top left"; fit.style.transform = `scale(${k})`; fit.style.width = `${100 / k}%`; zone.style.height = `${fit.scrollHeight * k}px`; }
+}
+window.addEventListener("resize", ajusterPresentation);
 /* Écriture d'une valeur : on ne supprime jamais une ligne (historique pour les recours), on la vide */
 let fileEcriture = Promise.resolve();
 function ecrireEval(itemId, brut) {
@@ -327,8 +354,21 @@ function ecrireEval(itemId, brut) {
   rendre();
   document.getElementById(`ev-${itemId}`)?.focus();
 }
+function majBarre(d) {
+  // Dans un dossier : le nom de l'élève remplace le sélecteur de séance ; bouton Présentation / Retour à la saisie
+  $("groupe-seance").hidden = !!d;
+  $("nom-eleve").hidden = !d;
+  $("btn-pres").hidden = !d;
+  if (d) {
+    $("nom-eleve").innerHTML = `<strong>${esc(d.eleve_nom)} ${esc(d.eleve_prenom)}</strong> <span class="fr-badge fr-badge--blue-ecume fr-badge--no-icon">${esc(d.eleve_classe || "classe ?")}</span>`;
+    $("btn-pres").textContent = mode === "presentation" ? "Retour à la saisie" : "Présentation";
+    $("btn-pres").classList.toggle("fr-btn--secondary", mode === "presentation");
+  }
+}
 function rendre() {
   rendreSelecteur();
+  majBarre(null);
+  document.body.classList.toggle("mode-pres", mode === "presentation" && !recap);
   const liste = dossiersDeLaSeance();
   if (!liste.length) {
     $("position").textContent = "—";
@@ -350,8 +390,15 @@ function rendre() {
   const c = liste[idx];
   const d = dossiers.get(c.dossier);
   $("position").textContent = `${idx + 1} / ${liste.length}`;
+  majBarre(d);
+  if (mode === "presentation") {
+    $("points").innerHTML = "";
+    $("contenu").innerHTML = vuePresentation(c, d);
+    ajusterPresentation();
+    return;
+  }
   $("points").innerHTML = [...SECTIONS, "Tout afficher"].map((nom, i) => `<button type="button" title="${esc(nom)}" aria-label="${esc(nom)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`).join("");
-  const corps = [() => vueSituation(c, d), () => (mode === "presentation" ? vueEvaluationPres(c, d) : vueEvaluation(c, d)), () => vueBientot("Pièces jointes"), () => vueDecision(c)];
+  const corps = [() => vueSituation(c, d), () => vueEvaluation(c, d), () => vueBientot("Pièces jointes"), () => vueDecision(c)];
   const affichees = section === TOUT ? SECTIONS.map((_, i) => i) : [section];
   $("contenu").innerHTML = affichees.map((i) => `<section class="section"><h2 class="fr-h5">${esc(SECTIONS[i])}</h2>${corps[i]()}</section>`).join("")
     + `<p class="aide">← → dossier · ↑ ↓ page · pastilles à droite : choisir la page, la dernière affiche tout${saisie ? "" : " · les notes confidentielles ne sont jamais affichées"}</p>`;
@@ -383,8 +430,9 @@ $("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
 $("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
-$("mode").addEventListener("change", (ev) => {
-  mode = ev.target.value; saisie = mode === "saisie";
+$("btn-pres").addEventListener("click", () => {
+  mode = mode === "presentation" ? "saisie" : "presentation";
+  saisie = mode === "saisie";
   rendre();
 });
 

@@ -112,3 +112,9 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .grille--eval { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .grille--eval { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); } }
 .sous-bloc + .sous-bloc { margin-top: 1rem; }
+.barre__nom { display: flex; align-items: center; gap: .75rem; font-size: 1.5rem; min-width: 14rem; }
+.barre__nom strong { font-size: 1.6rem; }
+.pres__radar .radar { height: 340px; }
+.mode-pres .points { display: none; }
+.mode-pres .a11y-haut { display: none; }
+.mode-pres .pres__bas { padding-right: 11rem; }
