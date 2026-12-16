@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261217b";
+import { initAccessibilite } from "./accessibilite.js?v=20261217c";
 
-const VERSION_APP = "20261217b";
+const VERSION_APP = "20261217c";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -292,42 +292,17 @@ function vueEvaluation(c, d) {
   return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}</div>`;
 }
 /* Mode présentation : tout le dossier sur une seule page, sans légendes sous les radars */
-function vuePresentation(c, d) {
+/* Évaluation en mode présentation : grille 2 × 3, sans légendes sous les radars */
+function vueEvaluationPres(c, d) {
   const blocPres = (b) => `<section class="pres__bloc"><h2>${esc(b.nom)}</h2><ul>${b.lst.map((it, i) => `<li><span>${esc(it.item)}</span> ${badgeValeur(it, b.valeurs[i], true)}</li>`).join("")}</ul></section>`;
-  const blocs = blocsEval(c, d);
-  const { synth, radars, extras } = repartir(blocs);
-  const v = [d.voeu_1, d.voeu_2, d.voeu_3].map((id) => voeux.get(id) || "").filter(Boolean);
+  const { synth, radars, extras } = repartir(blocsEval(c, d));
   const detailIen = d.avis_ien_detail ? `<p class="pres__detail"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
-  return `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit">
-    <header class="pres__tete">
-      <h1>${esc(d.eleve_nom)} ${esc(d.eleve_prenom)}</h1>
-      <span class="fr-badge fr-badge--blue-ecume fr-badge--no-icon">${esc(d.eleve_classe || "classe ?")}</span>
-      <span>Né(e) le ${fmtDate(d.eleve_ddn)}</span>
-      <span>${esc(nomEcole(d)) || "—"}</span>
-      <span>${v.length ? "Vœux : " + v.map((x, i) => `${i + 1}. ${esc(x)}`).join(" · ") : ""}</span>
-      <span class="fr-badge fr-badge--grey fr-badge--no-icon">Dossier n° ${d.id}</span>
-    </header>
-    <div class="pres__grille">
-      ${synth.length ? `<div class="pres__synthese">${synth.map(blocPres).join("")}</div>` : ""}
+  return `<div class="pres__grille">
+      ${synth.length ? `<div class="pres__synthese">${synth.map(blocPres).join("")}${detailIen}</div>` : ""}
       ${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}${bilanCdoea(b.nom, b.lst, b.valeurs)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}
       ${extras.map((b) => `<div class="pres__synthese">${blocPres(b)}</div>`).join("")}
-    </div>
-    <footer class="pres__bas">
-      <div class="pres__notes">${c.notes_projetables ? esc(c.notes_projetables) : '<span class="vide">Aucune note.</span>'}${detailIen}</div>
-      <div class="pres__decision"><strong>Décision :</strong> ${c.decision ? `<span class="fr-badge fr-badge--no-icon fr-badge--${c.decision === "Favorable" ? "success" : c.decision === "Défavorable" ? "error" : "warning"}">${esc(c.decision)}</span>` : '<span class="vide">non saisie</span>'}${c.motivation ? `<p>${esc(c.motivation)}</p>` : ""}</div>
-    </footer></div></div>`;
+    </div>`;
 }
-/* Réduit la page présentation pour qu'elle tienne dans la fenêtre, sans défilement */
-function ajusterPresentation() {
-  const fit = document.getElementById("pres-fit"), zone = $("contenu");
-  if (!fit) return;
-  fit.style.transform = ""; fit.style.width = ""; zone.style.height = "";
-  const haut = zone.getBoundingClientRect().top + window.scrollY;
-  const dispo = window.innerHeight - haut - 8;
-  const k = Math.min(1, dispo / fit.scrollHeight);
-  if (k < 1) { fit.style.transformOrigin = "top left"; fit.style.transform = `scale(${k})`; fit.style.width = `${100 / k}%`; zone.style.height = `${fit.scrollHeight * k}px`; }
-}
-window.addEventListener("resize", ajusterPresentation);
 /* Écriture d'une valeur : on ne supprime jamais une ligne (historique pour les recours), on la vide */
 let fileEcriture = Promise.resolve();
 function ecrireEval(itemId, brut) {
@@ -374,24 +349,16 @@ function rendre() {
   const c = liste[idx];
   const d = dossiers.get(c.dossier);
   $("position").textContent = `${idx + 1} / ${liste.length}`;
-  if (mode === "presentation") {
-    $("points").innerHTML = "";
-    $("contenu").innerHTML = vuePresentation(c, d);
-    ajusterPresentation();
-    return;
-  }
   $("points").innerHTML = "";
-  const corps = [() => vueSituation(c, d), () => vueEvaluation(c, d), () => vueBientot("Pièces jointes"), () => vueDecision(c)];
+  const corps = [() => vueSituation(c, d), () => (mode === "presentation" ? vueEvaluationPres(c, d) : vueEvaluation(c, d)), () => vueBientot("Pièces jointes"), () => vueDecision(c)];
   $("contenu").innerHTML = SECTIONS.map((nom, i) => `<section class="section"><h2 class="fr-h5">${esc(nom)}</h2>${corps[i]()}</section>`).join("")
     + `<p class="aide">← → dossier précédent / suivant · les notes confidentielles ne sont jamais affichées en présentation</p>`;
 }
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
 $("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
-document.body.classList.add("mode-pres");   // mode par défaut : présentation
 $("mode").addEventListener("change", (ev) => {
   mode = ev.target.value; saisie = mode === "saisie";
-  document.body.classList.toggle("mode-pres", mode === "presentation");
   rendre();
 });
 
