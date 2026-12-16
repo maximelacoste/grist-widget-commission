@@ -92,3 +92,23 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .bilan{display:flex;gap:1.5rem;flex-wrap:wrap;margin:.25rem 0 .5rem;font-size:1rem}
 .bilan__ligne strong{font-size:1.15em}
 .pres__radar figcaption .bilan{justify-content:center;margin:.1rem 0 0;font-size:1.05rem;font-weight:400}
+
+.pres__grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; align-items: stretch; }
+.pres__synthese { display: flex; flex-direction: column; gap: .35rem; }
+.pres__synthese .pres__bloc { padding: .25rem .5rem; }
+.pres__synthese .pres__bloc ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pres__synthese .pres__bloc li { font-size: .85rem; }
+.pres__synthese .pres__bloc h2 { font-size: .95rem; margin-bottom: .15rem; }
+.grille--eval { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .grille--eval { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); } }
+.sous-bloc + .sous-bloc { margin-top: 1rem; }
+.pres__radar .radar { width: 100%; height: calc((100vh - 400px) / 2); }
+.pres__grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; align-items: stretch; }
+.pres__synthese { display: flex; flex-direction: column; gap: .35rem; }
+.pres__synthese .pres__bloc { padding: .25rem .5rem; }
+.pres__synthese .pres__bloc ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pres__synthese .pres__bloc li { font-size: .85rem; }
+.pres__synthese .pres__bloc h2 { font-size: .95rem; margin-bottom: .15rem; }
+.grille--eval { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .grille--eval { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); } }
+.sous-bloc + .sous-bloc { margin-top: 1rem; }

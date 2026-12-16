@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261216f";
+import { initAccessibilite } from "./accessibilite.js?v=20261217a";
 
-const VERSION_APP = "20261216f";
+const VERSION_APP = "20261217a";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -29,7 +29,7 @@ let commId = null;             // ligne Commissions affichée
 let section = 0;
 let recap = true;              // page récapitulative affichée avant le premier dossier
 let saisie = false;
-let mode = "lecture";           // lecture (4 sections) · saisie · presentation (une page, sans légendes)
+let mode = "presentation";           // lecture (4 sections) · saisie · presentation (une page, sans légendes)
 let alerteTimer = null;
 
 /* ---------- Utilitaires ---------- */
@@ -187,7 +187,7 @@ function maxEchelle(it) {
 const ITEMS_FRANCAIS = ["Fluence", "Lecture – compréhension orale", "Production écrite"];
 function bilanCdoea(nom, lst, valeurs) {
   if (nom !== "Évaluation CDOEA") return "";
-  const grp = [["Français", (it) => ITEMS_FRANCAIS.includes(it.item)], ["Maths", (it) => !ITEMS_FRANCAIS.includes(it.item)]];
+  const grp = [["Français", (it) => ITEMS_FRANCAIS.includes(it.item)], ["Mathématiques", (it) => !ITEMS_FRANCAIS.includes(it.item)]];
   const parts = grp.map(([lib, test]) => {
     let pts = 0, max = 0, saisis = 0, tous = 0;
     lst.forEach((it, i) => { if (!test(it)) return; const m = maxEchelle(it); max += m; tous++; const n = niveau(it, valeurs[i]); if (n != null) { pts += n; saisis++; } });
@@ -268,20 +268,34 @@ function blocsEval(c, d) {
     return { nom, lst, valeurs, deIen, radar: lst[0].affichage === "radar" && lst.length >= 3 };
   });
 }
+/* Grille 2 × 3 : case 1 = les 4 blocs sans araignée (dans cet ordre), puis les radars */
+const BLOCS_SYNTHESE = ["Accords", "Relation famille", "Accompagnements extérieurs", "Aménagements"];
+function repartir(blocs) {
+  return {
+    synth: BLOCS_SYNTHESE.map((n) => blocs.find((b) => b.nom === n)).filter(Boolean),
+    radars: blocs.filter((b) => b.radar),
+    extras: blocs.filter((b) => !b.radar && !BLOCS_SYNTHESE.includes(b.nom)),
+  };
+}
 function vueEvaluation(c, d) {
   const classe = d.eleve_classe;
-  const cartes = blocsEval(c, d).map(({ nom, lst, valeurs, deIen, radar }) => {
-    const liste = `<dl class="evals">${lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie && !deIen(it) ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${deIen(it) ? `${champEval(it, valeurs[i], c, true)} <span class="fr-text--xs fr-hint-text">avis de l'IEN</span>` : champEval(it, valeurs[i], c)}</dd></div>`).join("")}</dl>`;
-    const detailIen = lst.some(deIen) && d.avis_ien_detail ? `<p class="fr-text--sm fr-mt-1w"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
-    return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${bilanCdoea(nom, lst, valeurs)}${liste}${detailIen}</div>`;
-  });
+  const liste = (b) => `<dl class="evals">${b.lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie && !b.deIen(it) ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${b.deIen(it) ? `${champEval(it, b.valeurs[i], c, true)} <span class="fr-text--xs fr-hint-text">avis de l'IEN</span>` : champEval(it, b.valeurs[i], c)}</dd></div>`).join("")}</dl>`;
+  const detail = (b) => b.lst.some(b.deIen) && d.avis_ien_detail ? `<p class="fr-text--sm fr-mt-1w"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
+  const sousBloc = (b) => `<div class="sous-bloc"><h3>${esc(b.nom)}</h3>${liste(b)}${detail(b)}</div>`;
+  const { synth, radars, extras } = repartir(blocsEval(c, d));
+  const cartes = [
+    synth.length ? `<div class="carte carte--synthese">${synth.map(sousBloc).join("")}</div>` : "",
+    ...radars.map((b) => `<div class="carte carte--radar"><h3>${esc(b.nom)}</h3>${radarSvg(b.nom, b.lst, b.valeurs)}${bilanCdoea(b.nom, b.lst, b.valeurs)}${liste(b)}</div>`),
+    ...extras.map((b) => `<div class="carte">${sousBloc(b)}</div>`),
+  ];
   if (!items.length) return `<p class="vide">Le référentiel Items_eval est vide.</p>`;
   return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}</div>`;
 }
 /* Mode présentation : tout le dossier sur une seule page, sans légendes sous les radars */
 function vuePresentation(c, d) {
+  const blocPres = (b) => `<section class="pres__bloc"><h2>${esc(b.nom)}</h2><ul>${b.lst.map((it, i) => `<li><span>${esc(it.item)}</span> ${badgeValeur(it, b.valeurs[i], true)}</li>`).join("")}</ul></section>`;
   const blocs = blocsEval(c, d);
-  const radars = blocs.filter((b) => b.radar), autres = blocs.filter((b) => !b.radar);
+  const { synth, radars, extras } = repartir(blocs);
   const v = [d.voeu_1, d.voeu_2, d.voeu_3].map((id) => voeux.get(id) || "").filter(Boolean);
   const detailIen = d.avis_ien_detail ? `<p class="pres__detail"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
   return `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit">
@@ -293,12 +307,13 @@ function vuePresentation(c, d) {
       <span>${v.length ? "Vœux : " + v.map((x, i) => `${i + 1}. ${esc(x)}`).join(" · ") : ""}</span>
       <span class="fr-badge fr-badge--grey fr-badge--no-icon">Dossier n° ${d.id}</span>
     </header>
-    <div class="pres__corps">
-      <div class="pres__radars">${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}${bilanCdoea(b.nom, b.lst, b.valeurs)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}</div>
-      <div class="pres__cote">${autres.map((b) => `<section class="pres__bloc"><h2>${esc(b.nom)}</h2><ul>${b.lst.map((it, i) => `<li><span>${esc(it.item)}</span> ${badgeValeur(it, b.valeurs[i], true)}</li>`).join("")}</ul></section>`).join("")}${detailIen}</div>
+    <div class="pres__grille">
+      ${synth.length ? `<div class="pres__synthese">${synth.map(blocPres).join("")}</div>` : ""}
+      ${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}${bilanCdoea(b.nom, b.lst, b.valeurs)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}
+      ${extras.map((b) => `<div class="pres__synthese">${blocPres(b)}</div>`).join("")}
     </div>
     <footer class="pres__bas">
-      <div class="pres__notes">${c.notes_projetables ? esc(c.notes_projetables) : '<span class="vide">Aucune note.</span>'}</div>
+      <div class="pres__notes">${c.notes_projetables ? esc(c.notes_projetables) : '<span class="vide">Aucune note.</span>'}${detailIen}</div>
       <div class="pres__decision"><strong>Décision :</strong> ${c.decision ? `<span class="fr-badge fr-badge--no-icon fr-badge--${c.decision === "Favorable" ? "success" : c.decision === "Défavorable" ? "error" : "warning"}">${esc(c.decision)}</span>` : '<span class="vide">non saisie</span>'}${c.motivation ? `<p>${esc(c.motivation)}</p>` : ""}</div>
     </footer></div></div>`;
 }
@@ -365,41 +380,15 @@ function rendre() {
     ajusterPresentation();
     return;
   }
-  $("points").innerHTML = SECTIONS.map((s, i) => `<button title="${esc(s)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`).join("");
-  const corps = [() => vueSituation(c, d), () => vueEvaluation(c, d), () => vueBientot("Pièces jointes"), () => vueDecision(c)][section]();
-  $("contenu").innerHTML = `<section class="section"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${corps}</section>
-    <p class="aide">← → dossier · ↑ ↓ section${saisie ? "" : " · mode projection : les notes confidentielles ne sont jamais affichées"}</p>`;
+  $("points").innerHTML = "";
+  const corps = [() => vueSituation(c, d), () => vueEvaluation(c, d), () => vueBientot("Pièces jointes"), () => vueDecision(c)];
+  $("contenu").innerHTML = SECTIONS.map((nom, i) => `<section class="section"><h2 class="fr-h5">${esc(nom)}</h2>${corps[i]()}</section>`).join("")
+    + `<p class="aide">← → dossier précédent / suivant · les notes confidentielles ne sont jamais affichées en présentation</p>`;
 }
-
-/* ---------- Navigation ---------- */
-function allerDossier(delta) {
-  const liste = dossiersDeLaSeance();
-  if (!liste.length) return;
-  if (recap) { if (delta > 0) { recap = false; commId = liste[0].id; section = 0; rendre(); } return; }
-  const idx = liste.findIndex((c) => c.id === commId);
-  if (idx === 0 && delta < 0) { recap = true; rendre(); return; }
-  const n = Math.min(liste.length - 1, Math.max(0, idx + delta));
-  if (liste[n].id === commId) return;
-  commId = liste[n].id; section = 0; rendre();
-  try { grist.setCursorPos({ rowId: commId }); } catch (e) {}
-}
-function allerSection(delta) {
-  if (mode === "presentation") return;
-  const n = Math.min(SECTIONS.length - 1, Math.max(0, section + delta));
-  if (n !== section) { section = n; rendre(); }
-}
-document.addEventListener("keydown", (ev) => {
-  if (/^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName) || ev.target.closest("#a11y-menu")) return;
-  const k = ev.key;
-  if (k === "ArrowRight") { allerDossier(1); ev.preventDefault(); }
-  else if (k === "ArrowLeft") { allerDossier(-1); ev.preventDefault(); }
-  else if (k === "ArrowDown" && !recap) { allerSection(1); ev.preventDefault(); }
-  else if (k === "ArrowUp" && !recap) { allerSection(-1); ev.preventDefault(); }
-});
-$("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
 $("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
+document.body.classList.add("mode-pres");   // mode par défaut : présentation
 $("mode").addEventListener("change", (ev) => {
   mode = ev.target.value; saisie = mode === "saisie";
   document.body.classList.toggle("mode-pres", mode === "presentation");
