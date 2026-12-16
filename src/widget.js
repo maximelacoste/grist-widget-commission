@@ -3,9 +3,8 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261217f";
 
-const VERSION_APP = "20261217f";
+const VERSION_APP = "20261217g";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -419,7 +418,7 @@ function allerSection(delta) {
   if (n !== section) { section = n; rendre(); }
 }
 document.addEventListener("keydown", (ev) => {
-  if (/^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName) || ev.target.closest("#a11y-menu")) return;
+  if (/^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName)) return;
   const k = ev.key;
   if (k === "ArrowRight") { allerDossier(1); ev.preventDefault(); }
   else if (k === "ArrowLeft") { allerDossier(-1); ev.preventDefault(); }
@@ -524,12 +523,3 @@ async function recharger() {
   if (rechargerEncore) { rechargerEncore = false; recharger(); }
 }
 grist.onRecords(() => { recharger(); });
-
-/* Accessibilité (taille, densité, thème, retour en haut) et pied de page */
-initAccessibilite();
-grist.docApi.getDocName().then((nom) => {
-  const p = document.createElement("p");
-  p.className = "fr-text--xs fr-hint-text fr-mb-0";
-  p.textContent = `Document : ${nom || "nom non lu"} · version ${VERSION_APP}`;
-  document.querySelector(".app-pied").append(p);
-}).catch(() => {});

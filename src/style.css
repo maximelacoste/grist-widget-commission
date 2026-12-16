@@ -117,4 +117,4 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .pres__radar .radar { height: 340px; }
 .mode-pres .points { display: none; }
 .mode-pres .a11y-haut { display: none; }
-.mode-pres .pres__bas { padding-right: 11rem; }
+.mode-pres .pres__bas { padding-right: 0; }
