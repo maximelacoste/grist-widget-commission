@@ -3,15 +3,16 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261217c";
+import { initAccessibilite } from "./accessibilite.js?v=20261217d";
 
-const VERSION_APP = "20261217c";
+const VERSION_APP = "20261217d";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
 const T_CAL = "Calendrier";
 const DECISIONS = ["Favorable", "Défavorable", "Report en commission plénière"];
 const SECTIONS = ["Situation", "Évaluation", "Pièces jointes", "Décision"];
+const TOUT = SECTIONS.length;   // 5e entrée du sélecteur latéral : les 4 pages l'une sous l'autre
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -349,11 +350,36 @@ function rendre() {
   const c = liste[idx];
   const d = dossiers.get(c.dossier);
   $("position").textContent = `${idx + 1} / ${liste.length}`;
-  $("points").innerHTML = "";
+  $("points").innerHTML = [...SECTIONS, "Tout afficher"].map((nom, i) => `<button type="button" title="${esc(nom)}" aria-label="${esc(nom)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`).join("");
   const corps = [() => vueSituation(c, d), () => (mode === "presentation" ? vueEvaluationPres(c, d) : vueEvaluation(c, d)), () => vueBientot("Pièces jointes"), () => vueDecision(c)];
-  $("contenu").innerHTML = SECTIONS.map((nom, i) => `<section class="section"><h2 class="fr-h5">${esc(nom)}</h2>${corps[i]()}</section>`).join("")
-    + `<p class="aide">← → dossier précédent / suivant · les notes confidentielles ne sont jamais affichées en présentation</p>`;
+  const affichees = section === TOUT ? SECTIONS.map((_, i) => i) : [section];
+  $("contenu").innerHTML = affichees.map((i) => `<section class="section"><h2 class="fr-h5">${esc(SECTIONS[i])}</h2>${corps[i]()}</section>`).join("")
+    + `<p class="aide">← → dossier · ↑ ↓ page · pastilles à droite : choisir la page, la dernière affiche tout${saisie ? "" : " · les notes confidentielles ne sont jamais affichées"}</p>`;
 }
+function allerDossier(delta) {
+  const liste = dossiersDeLaSeance();
+  if (!liste.length) return;
+  if (recap) { if (delta > 0) { recap = false; commId = liste[0].id; section = 0; rendre(); } return; }
+  const idx = liste.findIndex((c) => c.id === commId);
+  if (idx === 0 && delta < 0) { recap = true; rendre(); return; }
+  const n = Math.min(liste.length - 1, Math.max(0, idx + delta));
+  if (liste[n].id === commId) return;
+  commId = liste[n].id; section = 0; rendre();
+  try { grist.setCursorPos({ rowId: commId }); } catch (e) {}
+}
+function allerSection(delta) {
+  const n = Math.min(TOUT, Math.max(0, section + delta));
+  if (n !== section) { section = n; rendre(); }
+}
+document.addEventListener("keydown", (ev) => {
+  if (/^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName) || ev.target.closest("#a11y-menu")) return;
+  const k = ev.key;
+  if (k === "ArrowRight") { allerDossier(1); ev.preventDefault(); }
+  else if (k === "ArrowLeft") { allerDossier(-1); ev.preventDefault(); }
+  else if (k === "ArrowDown" && !recap) { allerSection(1); ev.preventDefault(); }
+  else if (k === "ArrowUp" && !recap) { allerSection(-1); ev.preventDefault(); }
+});
+$("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
 $("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
