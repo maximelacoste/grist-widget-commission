@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261215e";
+import { initAccessibilite } from "./accessibilite.js?v=20261216d";
 
-const VERSION_APP = "20261215e";
+const VERSION_APP = "20261216d";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -29,6 +29,7 @@ let commId = null;             // ligne Commissions affichée
 let section = 0;
 let recap = true;              // page récapitulative affichée avant le premier dossier
 let saisie = false;
+let mode = "lecture";           // lecture (4 sections) · saisie · presentation (une page, sans légendes)
 let alerteTimer = null;
 
 /* ---------- Utilitaires ---------- */
@@ -181,8 +182,18 @@ function maxEchelle(it) {
   const o = optionsEchelle(it.echelle); if (o) return o.length - 1;
   const b = bornes(it.echelle); return b ? b[1] : 10;
 }
-function radarSvg(titre, lst, valeurs) {
-  const n = lst.length, W = 440, H = 340, cx = W / 2, cy = H / 2 + 6, R = 100, max = maxEchelle(lst[0]);
+
+/* Couleurs : Oui / F / satisfaisant en vert, Non / D / à besoin en rouge, R / fragile en orange */
+const COULEUR_VALEUR = { "Oui": "success", "Non": "error", "F": "success", "R": "warning", "D": "error", "satisfaisant": "success", "fragile": "warning", "à besoin": "error" };
+const LIBELLE_ACCORD = { "F": "Favorable", "R": "Réservé", "D": "Défavorable" };
+function badgeValeur(it, v, grand) {
+  if (v === "" || v == null) return '<span class="vide">—</span>';
+  const accord = /D\|R\|F/.test(it.echelle || "");
+  const texte = accord && LIBELLE_ACCORD[v] ? LIBELLE_ACCORD[v] : v;
+  return `<span class="fr-badge ${grand ? "" : "fr-badge--sm "}fr-badge--no-icon fr-badge--${COULEUR_VALEUR[v] || "blue-ecume"}">${esc(texte)}</span>`;
+}
+function radarSvg(titre, lst, valeurs, pres) {
+  const n = lst.length, W = pres ? 640 : 440, H = pres ? 450 : 340, cx = W / 2, cy = H / 2 + 6, R = pres ? 112 : 100, max = maxEchelle(lst[0]);
   const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
   const pt = (i, v) => [cx + R * (v / max) * Math.cos(ang(i)), cy + R * (v / max) * Math.sin(ang(i))];
   const anneaux = Array.from({ length: Math.min(max, 5) }, (_, k) => {
@@ -196,8 +207,18 @@ function radarSvg(titre, lst, valeurs) {
   const etiquettes = lst.map((it, i) => {
     const [x, y] = pt(i, max * 1.14), c = Math.cos(ang(i));
     const ancre = Math.abs(c) < 0.25 ? "middle" : c > 0 ? "start" : "end";
-    const t = it.item.length > 26 ? it.item.slice(0, 25) + "…" : it.item;
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${ancre}" dominant-baseline="middle" font-size="12" fill="var(--text-default-grey)">${esc(t)}</text>`;
+    const v = valeurs[i];
+    if (!pres) {
+      const t = it.item.length > 26 ? it.item.slice(0, 25) + "…" : it.item;
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${ancre}" dominant-baseline="middle" font-size="12" fill="var(--text-default-grey)">${esc(t)}</text>`;
+    }
+    // Présentation : étiquette sur deux lignes au plus, valeur en fin de dernière ligne
+    const mots = it.item.split(" "), lignes = [""];
+    mots.forEach((m) => { const l = lignes[lignes.length - 1]; if ((l + " " + m).trim().length <= 13 || !l) lignes[lignes.length - 1] = (l + " " + m).trim(); else lignes.push(m); });
+    if (lignes.length > 2) { lignes.length = 2; lignes[1] = lignes[1].slice(0, 13) + "…"; }
+    if (v !== "" && v != null) lignes[lignes.length - 1] += ` (${v})`;
+    const y0 = y - ((lignes.length - 1) * 10);
+    return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${ancre}" font-size="18" font-weight="600" fill="var(--text-default-grey)">${lignes.map((l, k) => `<tspan x="${x.toFixed(1)}" dy="${k ? 20 : 6}">${esc(l)}</tspan>`).join("")}</text>`;
   }).join("");
   const resume = lst.map((it, i) => `${it.item} : ${valeurs[i] === "" || valeurs[i] == null ? "non renseigné" : valeurs[i]}`).join(" ; ");
   return `<svg viewBox="0 0 ${W} ${H}" class="radar" role="img" aria-label="${esc(titre)} – ${esc(resume)}">${anneaux}${axes}${forme}${points}${etiquettes}</svg>`;
@@ -205,7 +226,7 @@ function radarSvg(titre, lst, valeurs) {
 function champEval(it, valeur, c, lectureSeule) {
   const id = `ev-${it.id}`;
   const lib = `${esc(it.item)}`;
-  if (!saisie || lectureSeule) return valeur === "" || valeur == null ? '<span class="vide">—</span>' : `<span class="fr-badge fr-badge--sm fr-badge--no-icon fr-badge--blue-ecume">${esc(valeur)}</span>`;
+  if (!saisie || lectureSeule) return badgeValeur(it, valeur);
   const o = optionsEchelle(it.echelle);
   if (o) return `<select class="fr-select fr-select--sm" id="${id}" data-eval-item="${it.id}" aria-label="${lib}"><option value="">—</option>${o.map((x) => `<option${String(valeur) === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   const b = bornes(it.echelle) || [0, 10];
@@ -213,15 +234,21 @@ function champEval(it, valeur, c, lectureSeule) {
 }
 const AVIS_VERS_ACCORD = { "Favorable": "F", "Réservé": "R", "Défavorable": "D" };
 const estIen = (it) => it.bloc === "Accords" && String(it.item).trim().toUpperCase() === "IEN";
-function vueEvaluation(c, d) {
+/* Blocs d'évaluation applicables au dossier (classe de l'élève), avec leurs valeurs */
+function blocsEval(c, d) {
   const classe = d.eleve_classe;
   const pertinents = items.filter((it) => !it.classes.length || it.classes.includes(classe));
   const blocs = new Map();
   pertinents.forEach((it) => { if (!blocs.has(it.bloc)) blocs.set(it.bloc, []); blocs.get(it.bloc).push(it); });
-  const cartes = [...blocs.entries()].map(([nom, lst]) => {
+  return [...blocs.entries()].map(([nom, lst]) => {
     const deIen = (it) => estIen(it) && AVIS_VERS_ACCORD[d.avis_ien];   // avis saisi dans l'interface IEN : pas de double saisie
     const valeurs = lst.map((it) => (deIen(it) ? AVIS_VERS_ACCORD[d.avis_ien] : (evaluations.get(`${c.id}-${it.id}`) || {}).valeur));
-    const radar = lst[0].affichage === "radar" && lst.length >= 3;
+    return { nom, lst, valeurs, deIen, radar: lst[0].affichage === "radar" && lst.length >= 3 };
+  });
+}
+function vueEvaluation(c, d) {
+  const classe = d.eleve_classe;
+  const cartes = blocsEval(c, d).map(({ nom, lst, valeurs, deIen, radar }) => {
     const liste = `<dl class="evals">${lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie && !deIen(it) ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${deIen(it) ? `${champEval(it, valeurs[i], c, true)} <span class="fr-text--xs fr-hint-text">avis de l'IEN</span>` : champEval(it, valeurs[i], c)}</dd></div>`).join("")}</dl>`;
     const detailIen = lst.some(deIen) && d.avis_ien_detail ? `<p class="fr-text--sm fr-mt-1w"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
     return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${liste}${detailIen}</div>`;
@@ -229,6 +256,41 @@ function vueEvaluation(c, d) {
   if (!items.length) return `<p class="vide">Le référentiel Items_eval est vide.</p>`;
   return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}</div>`;
 }
+/* Mode présentation : tout le dossier sur une seule page, sans légendes sous les radars */
+function vuePresentation(c, d) {
+  const blocs = blocsEval(c, d);
+  const radars = blocs.filter((b) => b.radar), autres = blocs.filter((b) => !b.radar);
+  const v = [d.voeu_1, d.voeu_2, d.voeu_3].map((id) => voeux.get(id) || "").filter(Boolean);
+  const detailIen = d.avis_ien_detail ? `<p class="pres__detail"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
+  return `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit">
+    <header class="pres__tete">
+      <h1>${esc(d.eleve_nom)} ${esc(d.eleve_prenom)}</h1>
+      <span class="fr-badge fr-badge--blue-ecume fr-badge--no-icon">${esc(d.eleve_classe || "classe ?")}</span>
+      <span>Né(e) le ${fmtDate(d.eleve_ddn)}</span>
+      <span>${esc(nomEcole(d)) || "—"}</span>
+      <span>${v.length ? "Vœux : " + v.map((x, i) => `${i + 1}. ${esc(x)}`).join(" · ") : ""}</span>
+      <span class="fr-badge fr-badge--grey fr-badge--no-icon">Dossier n° ${d.id}</span>
+    </header>
+    <div class="pres__corps">
+      <div class="pres__radars">${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}</div>
+      <div class="pres__cote">${autres.map((b) => `<section class="pres__bloc"><h2>${esc(b.nom)}</h2><ul>${b.lst.map((it, i) => `<li><span>${esc(it.item)}</span> ${badgeValeur(it, b.valeurs[i], true)}</li>`).join("")}</ul></section>`).join("")}${detailIen}</div>
+    </div>
+    <footer class="pres__bas">
+      <div class="pres__notes">${c.notes_projetables ? esc(c.notes_projetables) : '<span class="vide">Aucune note.</span>'}</div>
+      <div class="pres__decision"><strong>Décision :</strong> ${c.decision ? `<span class="fr-badge fr-badge--no-icon fr-badge--${c.decision === "Favorable" ? "success" : c.decision === "Défavorable" ? "error" : "warning"}">${esc(c.decision)}</span>` : '<span class="vide">non saisie</span>'}${c.motivation ? `<p>${esc(c.motivation)}</p>` : ""}</div>
+    </footer></div></div>`;
+}
+/* Réduit la page présentation pour qu'elle tienne dans la fenêtre, sans défilement */
+function ajusterPresentation() {
+  const fit = document.getElementById("pres-fit"), zone = $("contenu");
+  if (!fit) return;
+  fit.style.transform = ""; fit.style.width = ""; zone.style.height = "";
+  const haut = zone.getBoundingClientRect().top + window.scrollY;
+  const dispo = window.innerHeight - haut - 8;
+  const k = Math.min(1, dispo / fit.scrollHeight);
+  if (k < 1) { fit.style.transformOrigin = "top left"; fit.style.transform = `scale(${k})`; fit.style.width = `${100 / k}%`; zone.style.height = `${fit.scrollHeight * k}px`; }
+}
+window.addEventListener("resize", ajusterPresentation);
 /* Écriture d'une valeur : on ne supprime jamais une ligne (historique pour les recours), on la vide */
 let fileEcriture = Promise.resolve();
 function ecrireEval(itemId, brut) {
@@ -275,6 +337,12 @@ function rendre() {
   const c = liste[idx];
   const d = dossiers.get(c.dossier);
   $("position").textContent = `${idx + 1} / ${liste.length}`;
+  if (mode === "presentation") {
+    $("points").innerHTML = "";
+    $("contenu").innerHTML = vuePresentation(c, d);
+    ajusterPresentation();
+    return;
+  }
   $("points").innerHTML = SECTIONS.map((s, i) => `<button title="${esc(s)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`).join("");
   const corps = [() => vueSituation(c, d), () => vueEvaluation(c, d), () => vueBientot("Pièces jointes"), () => vueDecision(c)][section]();
   $("contenu").innerHTML = `<section class="section"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${corps}</section>
@@ -294,6 +362,7 @@ function allerDossier(delta) {
   try { grist.setCursorPos({ rowId: commId }); } catch (e) {}
 }
 function allerSection(delta) {
+  if (mode === "presentation") return;
   const n = Math.min(SECTIONS.length - 1, Math.max(0, section + delta));
   if (n !== section) { section = n; rendre(); }
 }
@@ -309,7 +378,11 @@ $("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
 $("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = 0; recap = true; rendre(); });
-$("mode-saisie").addEventListener("change", (ev) => { saisie = ev.target.checked; rendre(); });
+$("mode").addEventListener("change", (ev) => {
+  mode = ev.target.value; saisie = mode === "saisie";
+  document.body.classList.toggle("mode-pres", mode === "presentation");
+  rendre();
+});
 
 /* ---------- Écriture ---------- */
 async function enregistrer(champs) {

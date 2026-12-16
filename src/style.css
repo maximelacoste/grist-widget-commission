@@ -2,8 +2,6 @@
 .barre__gauche { display: flex; flex-direction: column; min-width: 14rem; }
 .barre__gauche .fr-label { font-size: .75rem; }
 .barre__centre { display: flex; align-items: center; gap: .75rem; font-weight: 700; }
-.barre .fr-toggle { margin: 0; }
-.barre .fr-toggle .fr-hint-text { display: none; }
 .scene { position: relative; }
 .points { position: fixed; right: .75rem; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: .5rem; z-index: 2; }
 .points button { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px solid var(--background-action-high-blue-france); background: transparent; padding: 0; cursor: pointer; }
@@ -65,3 +63,28 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .evals__ligne dd { margin: 0; min-width: 7rem; }
 .evals__ligne .fr-label { margin: 0; font-size: .875rem; }
 .evals__ligne .fr-input, .evals__ligne .fr-select { margin: 0; }
+
+.barre__droite { display: flex; flex-direction: column; min-width: 12rem; }
+.barre__droite .fr-label { font-size: .75rem; }
+
+/* Mode présentation : une seule page, sans défilement, sans légendes sous les radars */
+.mode-pres .app-pied, .mode-pres .aide { display: none; }
+.mode-pres .contenu { padding: .5rem 1rem 0; min-height: 0; overflow: hidden; }
+.pres__fit { display: flex; flex-direction: column; gap: .5rem; }
+.pres__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1.25rem; font-size: 1.05rem; }
+.pres__tete h1 { margin: 0; font-size: 2rem; }
+.pres__corps { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.25fr); gap: 1rem; align-items: start; }
+.pres__radars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.pres__radar { margin: 0; border: 1px solid var(--border-default-grey); padding: .25rem; }
+.pres__radar figcaption { font-weight: 700; text-align: center; }
+.pres__radar .radar { max-width: none; margin: 0; }
+.pres__cote { display: flex; flex-direction: column; gap: .5rem; }
+.pres__bloc { border: 1px solid var(--border-default-grey); padding: .4rem .6rem; }
+.pres__bloc h2 { margin: 0 0 .25rem; font-size: 1rem; }
+.pres__bloc ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .15rem .75rem; }
+.pres__bloc li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .95rem; padding: 0; }
+.pres__bloc li::before { display: none; }
+.pres__detail { font-size: .95rem; margin: 0; }
+.pres__bas { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.25fr); gap: 1rem; border-top: 1px solid var(--border-default-grey); padding-top: .5rem; }
+.pres__notes { white-space: pre-wrap; font-size: 1.25rem; }
+.pres__decision p { margin: .25rem 0 0; }
