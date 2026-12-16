@@ -359,6 +359,7 @@ function majBarre(d) {
   $("groupe-seance").hidden = !!d;
   $("nom-eleve").hidden = !d;
   $("btn-pres").hidden = !d;
+  $("btn-accueil").hidden = !d;
   if (d) {
     $("nom-eleve").innerHTML = `<strong>${esc(d.eleve_nom)} ${esc(d.eleve_prenom)}</strong> <span class="fr-badge fr-badge--blue-ecume fr-badge--no-icon">${esc(d.eleve_classe || "classe ?")}</span>`;
     $("btn-pres").textContent = mode === "presentation" ? "Retour à la saisie" : "Présentation";
@@ -435,6 +436,7 @@ $("prec").addEventListener("click", () => allerDossier(-1));
 $("suiv").addEventListener("click", () => allerDossier(1));
 $("points").addEventListener("click", (ev) => { const b = ev.target.closest("[data-s]"); if (b) { section = Number(b.dataset.s); rendre(); } });
 $("seance").addEventListener("change", (ev) => { seanceId = Number(ev.target.value); commId = null; section = sectionInitiale(); recap = true; rendre(); });
+$("btn-accueil").addEventListener("click", () => { recap = true; rendre(); });
 $("btn-pres").addEventListener("click", () => {
   mode = mode === "presentation" ? "saisie" : "presentation";
   saisie = mode === "saisie";
