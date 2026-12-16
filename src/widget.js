@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261216e";
+import { initAccessibilite } from "./accessibilite.js?v=20261216f";
 
-const VERSION_APP = "20261216e";
+const VERSION_APP = "20261216f";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -199,7 +199,8 @@ function bilanCdoea(nom, lst, valeurs) {
 }
 
 /* Couleurs : Oui / F / satisfaisant en vert, Non / D / à besoin en rouge, R / fragile en orange */
-const COULEUR_VALEUR = { "Oui": "success", "Non": "error", "F": "success", "R": "warning", "D": "error", "satisfaisant": "success", "fragile": "warning", "à besoin": "error" };
+const COULEUR_VALEUR = { "Oui": "success", "Non": "error", "F": "success", "R": "warning", "D": "error", "satisfaisant": "success", "fragile": "warning", "à besoin": "error", "MI": "error", "MF": "orange-terre-battue", "MS": "green-bourgeon", "TM": "success" };
+const HEX_VALEUR = { "MI": "#ce0500", "MF": "#b34000", "MS": "#5c7a00", "TM": "#18753c", "Oui": "#18753c", "Non": "#ce0500" };
 const LIBELLE_ACCORD = { "F": "Favorable", "R": "Réservé", "D": "Défavorable" };
 function badgeValeur(it, v, grand) {
   if (v === "" || v == null) return '<span class="vide">—</span>';
@@ -210,7 +211,7 @@ function badgeValeur(it, v, grand) {
 function radarSvg(titre, lst, valeurs, pres) {
   const n = lst.length, W = pres ? 640 : 440, H = pres ? 450 : 340, cx = W / 2, cy = H / 2 + 6, R = pres ? 112 : 100;
   const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
-  const frac = (i, v) => v / maxEchelle(lst[i]);   // chaque axe est ramené à son propre maximum
+  const frac = (i, v) => Math.min(1, v / maxEchelle(lst[i]));   // chaque axe est ramené à son propre maximum
   const pt = (i, f) => [cx + R * f * Math.cos(ang(i)), cy + R * f * Math.sin(ang(i))];
   const max = 1;
   const anneaux = Array.from({ length: 5 }, (_, k) => {
@@ -233,9 +234,13 @@ function radarSvg(titre, lst, valeurs, pres) {
     const mots = it.item.split(" "), lignes = [""];
     mots.forEach((m) => { const l = lignes[lignes.length - 1]; if ((l + " " + m).trim().length <= 13 || !l) lignes[lignes.length - 1] = (l + " " + m).trim(); else lignes.push(m); });
     if (lignes.length > 2) { lignes.length = 2; lignes[1] = lignes[1].slice(0, 13) + "…"; }
-    if (v !== "" && v != null) lignes[lignes.length - 1] += ` (${v})`;
+    const val = v !== "" && v != null ? ` (${v})` : "";
     const y0 = y - ((lignes.length - 1) * 10);
-    return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${ancre}" font-size="18" font-weight="600" fill="var(--text-default-grey)">${lignes.map((l, k) => `<tspan x="${x.toFixed(1)}" dy="${k ? 20 : 6}">${esc(l)}</tspan>`).join("")}</text>`;
+    const tsp = lignes.map((l, k) => {
+      const dernier = k === lignes.length - 1;
+      return `<tspan x="${x.toFixed(1)}" dy="${k ? 20 : 6}">${esc(l)}${dernier && val ? `<tspan fill="${HEX_VALEUR[v] || "currentColor"}" font-weight="800">${esc(val)}</tspan>` : ""}</tspan>`;
+    }).join("");
+    return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${ancre}" font-size="18" font-weight="600" fill="var(--text-default-grey)">${tsp}</text>`;
   }).join("");
   const resume = lst.map((it, i) => `${it.item} : ${valeurs[i] === "" || valeurs[i] == null ? "non renseigné" : valeurs[i]}`).join(" ; ");
   return `<svg viewBox="0 0 ${W} ${H}" class="radar" role="img" aria-label="${esc(titre)} – ${esc(resume)}">${anneaux}${axes}${forme}${points}${etiquettes}</svg>`;
