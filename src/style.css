@@ -88,3 +88,7 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .pres__bas { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.25fr); gap: 1rem; border-top: 1px solid var(--border-default-grey); padding-top: .5rem; }
 .pres__notes { white-space: pre-wrap; font-size: 1.25rem; }
 .pres__decision p { margin: .25rem 0 0; }
+
+.bilan{display:flex;gap:1.5rem;flex-wrap:wrap;margin:.25rem 0 .5rem;font-size:1rem}
+.bilan__ligne strong{font-size:1.15em}
+.pres__radar figcaption .bilan{justify-content:center;margin:.1rem 0 0;font-size:1.05rem;font-weight:400}

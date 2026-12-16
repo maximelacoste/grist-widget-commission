@@ -3,9 +3,9 @@
    et Etablissements_31_avec_SEGPA_RS26 par docApi (accès complet requis).
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
-import { initAccessibilite } from "./accessibilite.js?v=20261216d";
+import { initAccessibilite } from "./accessibilite.js?v=20261216e";
 
-const VERSION_APP = "20261216d";
+const VERSION_APP = "20261216e";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
@@ -183,6 +183,21 @@ function maxEchelle(it) {
   const b = bornes(it.echelle); return b ? b[1] : 10;
 }
 
+/* Bilan en % de l'évaluation CDOEA : français (3 premiers items) et maths (les autres), sur le maximum de chaque item */
+const ITEMS_FRANCAIS = ["Fluence", "Lecture – compréhension orale", "Production écrite"];
+function bilanCdoea(nom, lst, valeurs) {
+  if (nom !== "Évaluation CDOEA") return "";
+  const grp = [["Français", (it) => ITEMS_FRANCAIS.includes(it.item)], ["Maths", (it) => !ITEMS_FRANCAIS.includes(it.item)]];
+  const parts = grp.map(([lib, test]) => {
+    let pts = 0, max = 0, saisis = 0, tous = 0;
+    lst.forEach((it, i) => { if (!test(it)) return; const m = maxEchelle(it); max += m; tous++; const n = niveau(it, valeurs[i]); if (n != null) { pts += n; saisis++; } });
+    if (!saisis) return `<span class="bilan__ligne">${lib} : <span class="vide">—</span></span>`;
+    const pct = Math.round((100 * pts) / max);
+    return `<span class="bilan__ligne">${lib} : <strong>${pct} %</strong> <span class="fr-hint-text">(${pts}/${max}${saisis < tous ? ", incomplet" : ""})</span></span>`;
+  });
+  return `<p class="bilan">${parts.join("")}</p>`;
+}
+
 /* Couleurs : Oui / F / satisfaisant en vert, Non / D / à besoin en rouge, R / fragile en orange */
 const COULEUR_VALEUR = { "Oui": "success", "Non": "error", "F": "success", "R": "warning", "D": "error", "satisfaisant": "success", "fragile": "warning", "à besoin": "error" };
 const LIBELLE_ACCORD = { "F": "Favorable", "R": "Réservé", "D": "Défavorable" };
@@ -193,19 +208,21 @@ function badgeValeur(it, v, grand) {
   return `<span class="fr-badge ${grand ? "" : "fr-badge--sm "}fr-badge--no-icon fr-badge--${COULEUR_VALEUR[v] || "blue-ecume"}">${esc(texte)}</span>`;
 }
 function radarSvg(titre, lst, valeurs, pres) {
-  const n = lst.length, W = pres ? 640 : 440, H = pres ? 450 : 340, cx = W / 2, cy = H / 2 + 6, R = pres ? 112 : 100, max = maxEchelle(lst[0]);
+  const n = lst.length, W = pres ? 640 : 440, H = pres ? 450 : 340, cx = W / 2, cy = H / 2 + 6, R = pres ? 112 : 100;
   const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
-  const pt = (i, v) => [cx + R * (v / max) * Math.cos(ang(i)), cy + R * (v / max) * Math.sin(ang(i))];
-  const anneaux = Array.from({ length: Math.min(max, 5) }, (_, k) => {
-    const v = ((k + 1) / Math.min(max, 5)) * max;
+  const frac = (i, v) => v / maxEchelle(lst[i]);   // chaque axe est ramené à son propre maximum
+  const pt = (i, f) => [cx + R * f * Math.cos(ang(i)), cy + R * f * Math.sin(ang(i))];
+  const max = 1;
+  const anneaux = Array.from({ length: 5 }, (_, k) => {
+    const v = (k + 1) / 5;
     return `<polygon points="${lst.map((_, i) => pt(i, v).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--border-default-grey)" stroke-width="1"/>`;
   }).join("");
   const axes = lst.map((_, i) => { const [x, y] = pt(i, max); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--border-default-grey)"/>`; }).join("");
   const pts = lst.map((it, i) => ({ i, v: niveau(it, valeurs[i]) })).filter((p) => p.v != null);
-  const forme = pts.length >= 3 ? `<polygon points="${pts.map((p) => pt(p.i, p.v).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="var(--background-action-high-blue-france)" fill-opacity=".25" stroke="var(--background-action-high-blue-france)" stroke-width="2"/>` : "";
-  const points = pts.map((p) => { const [x, y] = pt(p.i, p.v); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--background-action-high-blue-france)"/>`; }).join("");
+  const forme = pts.length >= 3 ? `<polygon points="${pts.map((p) => pt(p.i, frac(p.i, p.v)).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="var(--background-action-high-blue-france)" fill-opacity=".25" stroke="var(--background-action-high-blue-france)" stroke-width="2"/>` : "";
+  const points = pts.map((p) => { const [x, y] = pt(p.i, frac(p.i, p.v)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--background-action-high-blue-france)"/>`; }).join("");
   const etiquettes = lst.map((it, i) => {
-    const [x, y] = pt(i, max * 1.14), c = Math.cos(ang(i));
+    const [x, y] = pt(i, 1.14), c = Math.cos(ang(i));
     const ancre = Math.abs(c) < 0.25 ? "middle" : c > 0 ? "start" : "end";
     const v = valeurs[i];
     if (!pres) {
@@ -251,7 +268,7 @@ function vueEvaluation(c, d) {
   const cartes = blocsEval(c, d).map(({ nom, lst, valeurs, deIen, radar }) => {
     const liste = `<dl class="evals">${lst.map((it, i) => `<div class="evals__ligne"><dt><label${saisie && !deIen(it) ? ` for="ev-${it.id}"` : ""}>${esc(it.item)}</label></dt><dd>${deIen(it) ? `${champEval(it, valeurs[i], c, true)} <span class="fr-text--xs fr-hint-text">avis de l'IEN</span>` : champEval(it, valeurs[i], c)}</dd></div>`).join("")}</dl>`;
     const detailIen = lst.some(deIen) && d.avis_ien_detail ? `<p class="fr-text--sm fr-mt-1w"><strong>Avis de l'IEN :</strong> ${esc(d.avis_ien_detail)}</p>` : "";
-    return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${liste}${detailIen}</div>`;
+    return `<div class="carte${radar ? " carte--radar" : ""}"><h3>${esc(nom)}</h3>${radar ? radarSvg(nom, lst, valeurs) : ""}${bilanCdoea(nom, lst, valeurs)}${liste}${detailIen}</div>`;
   });
   if (!items.length) return `<p class="vide">Le référentiel Items_eval est vide.</p>`;
   return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}</div>`;
@@ -272,7 +289,7 @@ function vuePresentation(c, d) {
       <span class="fr-badge fr-badge--grey fr-badge--no-icon">Dossier n° ${d.id}</span>
     </header>
     <div class="pres__corps">
-      <div class="pres__radars">${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}</div>
+      <div class="pres__radars">${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}${bilanCdoea(b.nom, b.lst, b.valeurs)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}</div>
       <div class="pres__cote">${autres.map((b) => `<section class="pres__bloc"><h2>${esc(b.nom)}</h2><ul>${b.lst.map((it, i) => `<li><span>${esc(it.item)}</span> ${badgeValeur(it, b.valeurs[i], true)}</li>`).join("")}</ul></section>`).join("")}${detailIen}</div>
     </div>
     <footer class="pres__bas">
