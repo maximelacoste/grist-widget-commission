@@ -217,7 +217,7 @@ function bilanCdoea(nom, lst, valeurs) {
 const COULEUR_VALEUR = { "Oui": "success", "Non": "error", "F": "success", "R": "warning", "D": "error", "satisfaisant": "success", "fragile": "warning", "à besoin": "error", "MI": "error", "MF": "orange-terre-battue", "MS": "green-bourgeon", "TM": "success" };
 const HEX_VALEUR = { "MI": "#ce0500", "MF": "#b34000", "MS": "#5c7a00", "TM": "#18753c", "Oui": "#18753c", "Non": "#ce0500" };
 /* Libellés complets affichés dans les menus de saisie (la valeur enregistrée reste le code court) */
-const LIBELLES = { MI: "Maîtrise insuffisante", MF: "Maîtrise fragile", MS: "Maîtrise satisfaisante", TM: "Très bonne maîtrise", D: "Défavorable", R: "Réservé", F: "Favorable" };
+const LIBELLES = { MI: "Maîtrise insuffisante", MF: "Maîtrise fragile", MS: "Maîtrise satisfaisante", TM: "Très bonne maîtrise", D: "Défavorable", R: "Réservé", F: "Favorable", NS: "Non saisi", DS: "Décrochage scolaire", AF: "Absences fréquentes", AR: "Absences rares", A: "Assiduité normale" };
 const LIBELLE_ACCORD = { "F": "Favorable", "R": "Réservé", "D": "Défavorable" };
 function badgeValeur(it, v, grand) {
   if (v === "" || v == null) return '<span class="vide">—</span>';
@@ -236,7 +236,8 @@ function radarSvg(titre, lst, valeurs, pres) {
     return `<polygon points="${lst.map((_, i) => pt(i, v).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--border-default-grey)" stroke-width="1"/>`;
   }).join("");
   const axes = lst.map((_, i) => { const [x, y] = pt(i, max); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--border-default-grey)"/>`; }).join("");
-  const pts = lst.map((it, i) => ({ i, v: niveau(it, valeurs[i]) })).filter((p) => p.v != null);
+  const evalue = lst.some((it, i) => niveau(it, valeurs[i]) != null || (valeurs[i] !== "" && valeurs[i] != null));
+  const pts = evalue ? lst.map((it, i) => ({ i, v: niveau(it, valeurs[i]) ?? 0 })) : [];   // NS ou vide = 0 sur le radar
   const forme = pts.length >= 3 ? `<polygon points="${pts.map((p) => pt(p.i, frac(p.i, p.v)).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="var(--background-action-high-blue-france)" fill-opacity=".25" stroke="var(--background-action-high-blue-france)" stroke-width="2"/>` : "";
   const points = pts.map((p) => { const [x, y] = pt(p.i, frac(p.i, p.v)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--background-action-high-blue-france)"/>`; }).join("");
   const etiquettes = lst.map((it, i) => {
