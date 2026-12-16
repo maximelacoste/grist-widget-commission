@@ -119,3 +119,6 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .mode-pres .a11y-haut { display: none; }
 .mode-pres .pres__bas { padding-right: 0; }
 [hidden] { display: none !important; }
+.dlg { width: min(46rem, 92vw); border: 1px solid var(--border-default-grey); padding: 1.5rem; background: var(--background-default-grey); color: var(--text-default-grey); }
+.dlg::backdrop { background: rgba(0, 0, 0, .5); }
+.pres__bouton-decision { margin: .5rem 0 0; text-align: center; }

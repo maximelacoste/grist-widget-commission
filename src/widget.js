@@ -4,16 +4,16 @@
    Navigation : ← → entre dossiers de la séance, ↑ ↓ entre sections du dossier. */
 
 
-const VERSION_APP = "20261217h";
+const VERSION_APP = "20261217i";
 const T_DOSSIERS = "Dossiers_CDOEA_RS26";
 const T_ECOLES = "Elem_prim_clg";
 const T_VOEUX = "Etablissements_31_avec_SEGPA_RS26";
 const T_CAL = "Calendrier";
 const DECISIONS = ["Favorable", "Défavorable", "Report en commission plénière"];
 const SECTIONS = ["Situation", "Évaluation", "Pièces jointes", "Décision"];
-const sectionInitiale = () => (mode === "presentation" ? TOUT : 0);
+const sectionInitiale = () => (mode === "presentation" ? 1 : 0);
 const TOUT = SECTIONS.length;
-const PAGES_PRES = [0, 1, 3, TOUT];   // en présentation : identité et notes, évaluation (radars), décision, tout sur une page   // 5e entrée du sélecteur latéral : les 4 pages l'une sous l'autre
+const PAGES_PRES = [0, 1];   // en présentation : identité et notes, puis évaluation (radars) avec le bouton Décision   // 5e entrée du sélecteur latéral : les 4 pages l'une sous l'autre
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -136,6 +136,9 @@ function vueDecision(c) {
     return `<p><strong>Décision :</strong> ${c.decision ? esc(c.decision) : '<span class="vide">non saisie</span>'}</p>
       <div class="carte"><h3>Motivation</h3>${c.motivation ? `<div class="notes-proj">${esc(c.motivation)}</div>` : '<p class="vide">—</p>'}</div>`;
   }
+  return formDecision(c);
+}
+function formDecision(c) {
   return `<div class="fr-select-group"><label class="fr-label" for="f-decision">Décision de la commission</label>
       <select class="fr-select" id="f-decision"><option value="">—</option>${DECISIONS.map((x) => `<option${c.decision === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
     <div class="fr-input-group fr-mt-2w"><label class="fr-label" for="f-motivation">Motivation</label>
@@ -213,6 +216,8 @@ function bilanCdoea(nom, lst, valeurs) {
 /* Couleurs : Oui / F / satisfaisant en vert, Non / D / à besoin en rouge, R / fragile en orange */
 const COULEUR_VALEUR = { "Oui": "success", "Non": "error", "F": "success", "R": "warning", "D": "error", "satisfaisant": "success", "fragile": "warning", "à besoin": "error", "MI": "error", "MF": "orange-terre-battue", "MS": "green-bourgeon", "TM": "success" };
 const HEX_VALEUR = { "MI": "#ce0500", "MF": "#b34000", "MS": "#5c7a00", "TM": "#18753c", "Oui": "#18753c", "Non": "#ce0500" };
+/* Libellés complets affichés dans les menus de saisie (la valeur enregistrée reste le code court) */
+const LIBELLES = { MI: "Maîtrise insuffisante", MF: "Maîtrise fragile", MS: "Maîtrise satisfaisante", TM: "Très bonne maîtrise", D: "Défavorable", R: "Réservé", F: "Favorable" };
 const LIBELLE_ACCORD = { "F": "Favorable", "R": "Réservé", "D": "Défavorable" };
 function badgeValeur(it, v, grand) {
   if (v === "" || v == null) return '<span class="vide">—</span>';
@@ -262,7 +267,7 @@ function champEval(it, valeur, c, lectureSeule) {
   const lib = `${esc(it.item)}`;
   if (!saisie || lectureSeule) return badgeValeur(it, valeur);
   const o = optionsEchelle(it.echelle);
-  if (o) return `<select class="fr-select fr-select--sm" id="${id}" data-eval-item="${it.id}" aria-label="${lib}"><option value="">—</option>${o.map((x) => `<option${String(valeur) === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+  if (o) return `<select class="fr-select fr-select--sm" id="${id}" data-eval-item="${it.id}" aria-label="${lib}"><option value="">—</option>${o.map((x) => `<option${String(valeur) === x ? " selected" : ""} value="${esc(x)}">${esc(LIBELLES[x] || x)}</option>`).join("")}</select>`;
   const b = bornes(it.echelle) || [0, 10];
   return `<input class="fr-input" type="number" id="${id}" data-eval-item="${it.id}" aria-label="${lib}" min="${b[0]}" max="${b[1]}" value="${valeur == null ? "" : esc(valeur)}">`;
 }
@@ -303,7 +308,6 @@ function vueEvaluation(c, d) {
   if (!items.length) return `<p class="vide">Le référentiel Items_eval est vide.</p>`;
   return `<p class="fr-text--sm fr-hint-text">Grille adaptée à la classe de l'élève : ${esc(classe || "classe non renseignée")}.</p><div class="grille grille--eval">${cartes.join("")}</div>`;
 }
-/* Mode présentation : tout le dossier sur une seule page, sans légendes sous les radars */
 /* Évaluation en mode présentation : grille 2 × 3, sans légendes sous les radars */
 function vueEvaluationPres(c, d) {
   const blocPres = (b) => `<section class="pres__bloc"><h2>${esc(b.nom)}</h2><ul>${b.lst.map((it, i) => `<li><span>${esc(it.item)}</span> ${badgeValeur(it, b.valeurs[i], true)}</li>`).join("")}</ul></section>`;
@@ -314,22 +318,6 @@ function vueEvaluationPres(c, d) {
       ${radars.map((b) => `<figure class="pres__radar"><figcaption>${esc(b.nom)}${bilanCdoea(b.nom, b.lst, b.valeurs)}</figcaption>${radarSvg(b.nom, b.lst, b.valeurs, true)}</figure>`).join("")}
       ${extras.map((b) => `<div class="pres__synthese">${blocPres(b)}</div>`).join("")}
     </div>`;
-}
-/* Mode présentation : tout le dossier sur une seule page, sans légendes sous les radars */
-function vuePresentation(c, d) {
-  const v = [d.voeu_1, d.voeu_2, d.voeu_3].map((id) => voeux.get(id) || "").filter(Boolean);
-  return `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit">
-    <header class="pres__tete">
-      <span>Né(e) le ${fmtDate(d.eleve_ddn)}</span>
-      <span>${esc(nomEcole(d)) || "—"}</span>
-      <span>${v.length ? "Vœux : " + v.map((x, i) => `${i + 1}. ${esc(x)}`).join(" · ") : ""}</span>
-      <span class="fr-badge fr-badge--grey fr-badge--no-icon">Dossier n° ${d.id}</span>
-    </header>
-    ${vueEvaluationPres(c, d)}
-    <footer class="pres__bas">
-      <div class="pres__notes">${c.notes_projetables ? esc(c.notes_projetables) : '<span class="vide">Aucune note.</span>'}</div>
-      <div class="pres__decision"><strong>Décision :</strong> ${c.decision ? `<span class="fr-badge fr-badge--no-icon fr-badge--${c.decision === "Favorable" ? "success" : c.decision === "Défavorable" ? "error" : "warning"}">${esc(c.decision)}</span>` : '<span class="vide">non saisie</span>'}${c.motivation ? `<p>${esc(c.motivation)}</p>` : ""}</div>
-    </footer></div></div>`;
 }
 /* Réduit la page présentation pour qu'elle tienne dans la fenêtre, sans défilement */
 function ajusterPresentation() {
@@ -403,11 +391,11 @@ function rendre() {
   $("position").textContent = `${idx + 1} / ${liste.length}`;
   majBarre(d);
   if (mode === "presentation") {
-    if (!PAGES_PRES.includes(section)) section = TOUT;
+    if (!PAGES_PRES.includes(section)) section = 1;
     $("points").innerHTML = PAGES_PRES.map((i) => { const nom = i === TOUT ? "Tout sur une page" : SECTIONS[i]; return `<button type="button" title="${esc(nom)}" aria-label="${esc(nom)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`; }).join("");
-    const page = { 0: () => vueSituation(c, d), 1: () => vueEvaluationPres(c, d), 3: () => vueDecision(c) };
-    $("contenu").innerHTML = section === TOUT ? vuePresentation(c, d)
-      : `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${page[section]()}</div></div>`;
+    const bouton = `<p class="pres__bouton-decision"><button type="button" class="fr-btn fr-btn--lg" data-decision>Décision${c.decision ? " : " + esc(c.decision) : ""}</button></p>`;
+    const page = { 0: () => vueSituation(c, d), 1: () => vueEvaluationPres(c, d) + bouton };
+    $("contenu").innerHTML = `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${page[section]()}</div></div>`;
     ajusterPresentation();
     return;
   }
@@ -435,7 +423,7 @@ function allerSection(delta) {
   if (n !== section) { section = n; rendre(); }
 }
 document.addEventListener("keydown", (ev) => {
-  if (/^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName)) return;
+  if (/^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName) || ev.target.closest("dialog")) return;
   const k = ev.key;
   if (k === "ArrowRight") { allerDossier(1); ev.preventDefault(); }
   else if (k === "ArrowLeft") { allerDossier(-1); ev.preventDefault(); }
@@ -453,6 +441,16 @@ $("btn-pres").addEventListener("click", () => {
   rendre();
 });
 
+/* ---------- Pop-up décision (présentation) ---------- */
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-decision]")) {
+    const c = commissions.find((x) => x.id === commId);
+    if (!c) return;
+    $("dlg-contenu").innerHTML = formDecision(c);
+    $("dlg-decision").showModal();
+  } else if (ev.target.closest("#dlg-fermer")) $("dlg-decision").close();
+});
+$("dlg-decision").addEventListener("close", () => rendre());
 /* ---------- Écriture ---------- */
 async function enregistrer(champs) {
   try {
@@ -461,7 +459,7 @@ async function enregistrer(champs) {
   } catch (e) { alerte("error", "Enregistrement impossible : " + (e && e.message ? e.message : e)); }
 }
 document.addEventListener("focusout", (ev) => {
-  if (!saisie || commId == null) return;
+  if ((!saisie && !ev.target.closest("#dlg-decision")) || commId == null) return;
   const c = commissions.find((x) => x.id === commId);
   if (!c) return;
   if (ev.target.id === "f-notes" && ev.target.value !== (c.notes_projetables || "")) enregistrer({ notes_projetables: ev.target.value });
