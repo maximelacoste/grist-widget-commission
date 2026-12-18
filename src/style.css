@@ -150,3 +150,8 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .pres__synthese .pres__bloc h2 { margin: 0 0 .1rem; }
 .pres__bloc li, .pres__synthese .pres__bloc li { line-height: 1.15; }
 .radar { overflow: visible; }
+.pres__grille { grid-template-rows: auto minmax(0, 1fr); } .pres__synthese { align-self: start; }
+.pres__radar .radar { flex: 1 1 0; height: 0; min-height: 0; }
+.pres__grille { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.pres__synthese { align-self: stretch; overflow: hidden; }
+.pres__grille { grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr); }

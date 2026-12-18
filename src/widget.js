@@ -324,7 +324,8 @@ function ajusterPresentation() {
   fit.style.transform = ""; fit.style.width = ""; zone.style.height = "";
   const haut = zone.getBoundingClientRect().top + window.scrollY;
   const dispo = window.innerHeight - haut - 24;
-  fit.style.height = `${dispo}px`;           // la grille (radars) occupe toute la hauteur disponible
+  fit.style.height = `${dispo}px`;
+  document.querySelectorAll(".pres__synthese").forEach((el) => { el.style.zoom = ""; const r = el.clientHeight / el.scrollHeight; if (r < 1) el.style.zoom = String(Math.max(0.55, r - 0.01)); });  // la synthèse se réduit pour tenir dans sa case           // la grille (radars) occupe toute la hauteur disponible
   const k = Math.min(1, dispo / Math.max(fit.scrollHeight, dispo));
   if (k < 1) { fit.style.transformOrigin = "top left"; fit.style.transform = `scale(${k})`; fit.style.width = `${100 / k}%`; zone.style.height = `${fit.scrollHeight * k}px`; }
 }
