@@ -226,7 +226,7 @@ function badgeValeur(it, v, grand) {
   return `<span class="fr-badge ${grand ? "" : "fr-badge--sm "}fr-badge--no-icon fr-badge--${COULEUR_VALEUR[v] || "blue-ecume"}">${esc(texte)}</span>`;
 }
 function radarSvg(titre, lst, valeurs, pres) {
-  const n = lst.length, W = pres ? 640 : 440, H = pres ? 450 : 340, cx = W / 2, cy = H / 2 + 6, R = pres ? 112 : 100;
+  const n = lst.length, W = pres ? 590 : 600, H = pres ? 380 : 420, cx = W / 2, cy = H / 2, R = pres ? 138 : 135, FS = pres ? 21 : 20, LMAX = pres ? 12 : 15;
   const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
   const frac = (i, v) => Math.min(1, v / maxEchelle(lst[i]));   // chaque axe est ramené à son propre maximum
   const pt = (i, f) => [cx + R * f * Math.cos(ang(i)), cy + R * f * Math.sin(ang(i))];
@@ -241,24 +241,21 @@ function radarSvg(titre, lst, valeurs, pres) {
   const forme = pts.length >= 3 ? `<polygon points="${pts.map((p) => pt(p.i, frac(p.i, p.v)).map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="var(--background-action-high-blue-france)" fill-opacity=".25" stroke="var(--background-action-high-blue-france)" stroke-width="2"/>` : "";
   const points = pts.map((p) => { const [x, y] = pt(p.i, frac(p.i, p.v)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--background-action-high-blue-france)"/>`; }).join("");
   const etiquettes = lst.map((it, i) => {
-    const [x, y] = pt(i, 1.14), c = Math.cos(ang(i));
+    const [x, y] = pt(i, 1.1), c = Math.cos(ang(i));
     const ancre = Math.abs(c) < 0.25 ? "middle" : c > 0 ? "start" : "end";
     const v = valeurs[i];
-    if (!pres) {
-      const t = it.item.length > 26 ? it.item.slice(0, 25) + "…" : it.item;
-      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${ancre}" dominant-baseline="middle" font-size="12" fill="var(--text-default-grey)">${esc(t)}</text>`;
-    }
-    // Présentation : étiquette sur deux lignes au plus, valeur en fin de dernière ligne
+    // Étiquette sur deux lignes au plus ; en présentation, la valeur est ajoutée en couleur à la fin
     const mots = it.item.split(" "), lignes = [""];
-    mots.forEach((m) => { const l = lignes[lignes.length - 1]; if ((l + " " + m).trim().length <= 13 || !l) lignes[lignes.length - 1] = (l + " " + m).trim(); else lignes.push(m); });
-    if (lignes.length > 2) { lignes.length = 2; lignes[1] = lignes[1].slice(0, 13) + "…"; }
-    const val = v !== "" && v != null ? ` (${v})` : "";
-    const y0 = y - ((lignes.length - 1) * 10);
+    mots.forEach((m) => { const l = lignes[lignes.length - 1]; if ((l + " " + m).trim().length <= LMAX || !l) lignes[lignes.length - 1] = (l + " " + m).trim(); else lignes.push(m); });
+    if (lignes.length > 2) { lignes.length = 2; lignes[1] = lignes[1].slice(0, LMAX) + "…"; }
+    const val = pres && v !== "" && v != null ? `(${v})` : "";
+    
+    const y0 = y - ((lignes.length - 1) * FS * 0.55);
     const tsp = lignes.map((l, k) => {
       const dernier = k === lignes.length - 1;
-      return `<tspan x="${x.toFixed(1)}" dy="${k ? 20 : 6}">${esc(l)}${dernier && val ? `<tspan fill="${HEX_VALEUR[v] || "currentColor"}" font-weight="800">${esc(val)}</tspan>` : ""}</tspan>`;
+      return `<tspan x="${x.toFixed(1)}" dy="${k ? (FS * 1.15).toFixed(1) : (FS * 0.33).toFixed(1)}">${esc(l)}${dernier && val ? `<tspan fill="${HEX_VALEUR[v] || "currentColor"}" font-weight="800"> ${esc(val)}</tspan>` : ""}</tspan>`;
     }).join("");
-    return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${ancre}" font-size="18" font-weight="600" fill="var(--text-default-grey)">${tsp}</text>`;
+    return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${ancre}" font-size="${FS}" font-weight="600" fill="var(--text-default-grey)">${tsp}</text>`;
   }).join("");
   const resume = lst.map((it, i) => `${it.item} : ${valeurs[i] === "" || valeurs[i] == null ? "non renseigné" : valeurs[i]}`).join(" ; ");
   return `<svg viewBox="0 0 ${W} ${H}" class="radar" role="img" aria-label="${esc(titre)} – ${esc(resume)}">${anneaux}${axes}${forme}${points}${etiquettes}</svg>`;
@@ -327,7 +324,8 @@ function ajusterPresentation() {
   fit.style.transform = ""; fit.style.width = ""; zone.style.height = "";
   const haut = zone.getBoundingClientRect().top + window.scrollY;
   const dispo = window.innerHeight - haut - 24;
-  const k = Math.min(1, dispo / fit.scrollHeight);
+  fit.style.height = `${dispo}px`;           // la grille (radars) occupe toute la hauteur disponible
+  const k = Math.min(1, dispo / Math.max(fit.scrollHeight, dispo));
   if (k < 1) { fit.style.transformOrigin = "top left"; fit.style.transform = `scale(${k})`; fit.style.width = `${100 / k}%`; zone.style.height = `${fit.scrollHeight * k}px`; }
 }
 window.addEventListener("resize", ajusterPresentation);
@@ -397,7 +395,7 @@ function rendre() {
     $("points").innerHTML = PAGES_PRES.map((i) => { const nom = i === TOUT ? "Tout sur une page" : SECTIONS[i]; return `<button type="button" title="${esc(nom)}" aria-label="${esc(nom)}" data-s="${i}"${i === section ? ' aria-current="true"' : ""}></button>`; }).join("");
     const bouton = `<p class="pres__bouton-decision"><button type="button" class="fr-btn fr-btn--lg" data-decision>Décision${c.decision ? " : " + esc(c.decision) : ""}</button></p>`;
     const page = { 0: () => vueSituation(c, d), 1: () => vueEvaluationPres(c, d) + bouton };
-    $("contenu").innerHTML = `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit"><h2 class="fr-h5">${esc(SECTIONS[section])}</h2>${page[section]()}</div></div>`;
+    $("contenu").innerHTML = `<div class="pres" id="pres"><div class="pres__fit" id="pres-fit">${section === 1 ? "" : `<h2 class="fr-h5">${esc(SECTIONS[section])}</h2>`}${page[section]()}</div></div>`;
     ajusterPresentation();
     return;
   }

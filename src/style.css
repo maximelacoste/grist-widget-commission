@@ -122,3 +122,31 @@ body.a11y-calme *, body.a11y-calme *::before, body.a11y-calme *::after { animati
 .dlg { width: min(46rem, 92vw); border: 1px solid var(--border-default-grey); padding: 1.5rem; background: var(--background-default-grey); color: var(--text-default-grey); }
 .dlg::backdrop { background: rgba(0, 0, 0, .5); }
 .pres__bouton-decision { margin: .5rem 0 0; text-align: center; }
+
+/* v20261218 : radars au maximum de la place, textes agrandis */
+.radar { max-width: 100%; }
+.evals__ligne .fr-label, .evals__ligne dt { font-size: 1.05rem; }
+.carte h3 { font-size: 1.25rem; }
+.pres__fit { height: 100%; }
+.pres__fit > h2 { margin: 0; }
+.pres__grille { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.pres__radar { display: flex; flex-direction: column; min-height: 0; padding: .25rem; }
+.pres__radar figcaption { font-size: 1.35rem; flex: 0 0 auto; }
+.pres__radar .radar { flex: 1 1 auto; min-height: 0; height: 100%; width: 100%; }
+.pres__bloc h2 { font-size: 1.3rem; }
+.pres__bloc li, .pres__synthese .pres__bloc li { font-size: 1.15rem; }
+.pres__synthese .pres__bloc h2 { font-size: 1.3rem; }
+.pres__synthese .pres__bloc ul { grid-template-columns: 1fr; }
+.pres__detail { font-size: 1.15rem; }
+.pres__bouton-decision .fr-btn { font-size: 1.25rem; }
+.pres__synthese .pres__bloc ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .1rem .6rem; }
+.pres__bloc li, .pres__synthese .pres__bloc li { font-size: 1rem; line-height: 1.25; }
+.pres__bloc h2, .pres__synthese .pres__bloc h2 { font-size: 1.15rem; }
+.pres__synthese { gap: .25rem; }
+.pres__detail { font-size: 1rem; }
+.pres__bouton-decision { margin: .35rem 0 0; }
+.pres__grille { grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); }
+.pres__synthese .pres__bloc { padding: .15rem .5rem; }
+.pres__synthese .pres__bloc h2 { margin: 0 0 .1rem; }
+.pres__bloc li, .pres__synthese .pres__bloc li { line-height: 1.15; }
+.radar { overflow: visible; }
